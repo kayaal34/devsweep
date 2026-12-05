@@ -56,6 +56,7 @@ Klasik temizlik programları bunları tanımaz. **DevSweep tanır.** Yazarın bi
 - 🕘 **Geçmiş**: Şimdiye kadarki tüm temizlikler ve toplam boşaltılan alan.
 - ⚙ **Ayarlar**: Dil (Türkçe / English), tema (sistem / koyu / açık), varsayılan silme şekli, neyin taranacağı, büyük dosya sınırı, ek proje klasörleri.
 - 🙈 **Gizleme listesi**: "Bunu bir daha gösterme" dediğin öğeler sonraki taramalarda gizlenir. Ayarlar'dan geri alınabilir.
+- ⬆ **Otomatik güncelleme**: Yeni sürüm GitHub'da yayınlanınca DevSweep onu arka planda indirir ve sen kapattığında kurar. İstersen "Yeniden başlat ve güncelle" ile hemen geçersin. Ayarlar'dan kapatılabilir.
 - 🌍 **Türkçe ve İngilizce arayüz**: Sistem diline göre kendiliğinden seçilir, Ayarlar'dan değiştirilebilir.
 - 💻 **Komut satırı**: Betiklerde ve zamanlanmış görevlerde kullanmak için `devsweep scan` ve `devsweep clean`.
 
@@ -178,6 +179,7 @@ Logo, Google Gemini ile üretildi.
 - **You choose** what goes. Every item is tagged **Safe**, **Caution** or **Risky**, and only Safe items are pre-selected.
 - The newest version of a tool is flagged as in use. Symlinks and junctions are never followed. System folders are protected.
 - You can send items to the Recycle Bin instead of deleting them. Every run is logged.
+- **Auto-update:** when a new release is published on GitHub, DevSweep downloads it in the background and installs it when you close the app (or right away with *Restart and update*). You can turn this off in Settings.
 
 **Download:** grab `DevSweep.exe` from [Releases](https://github.com/kayaal34/devsweep/releases/latest), or run from source with `pip install -r requirements.txt && python -m devsweep`. A CLI is available too: `python -m devsweep scan`.
 

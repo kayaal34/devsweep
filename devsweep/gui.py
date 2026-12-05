@@ -20,6 +20,7 @@ import customtkinter as ctk
 from . import __version__
 from . import rules as R
 from .i18n import LANG, LANGUAGES
+from . import updater
 from .apps import find_programs, open_windows_apps_settings, run_uninstaller
 from .cleaner import clean
 from .files import find_files, recycle_bin_item
@@ -147,6 +148,12 @@ class App(ctk.CTk):
         self.after(300, self.start_scan)
         if not self.settings.welcomed:
             self.after(700, lambda: WelcomeDialog(self))
+        self.pending_update: str | None = None   # downloaded exe waiting to be installed
+        self.update_busy = False
+        updater.cleanup_leftover()
+        self.protocol("WM_DELETE_WINDOW", self.on_close)
+        if self.settings.check_updates:
+            self.after(5000, self.check_updates)
 
     # ---------------------------------------------------------------- layout
     def _build_header(self):
@@ -170,7 +177,11 @@ class App(ctk.CTk):
         mb = dict(width=10, height=32, fg_color="transparent", border_width=1,
                   border_color=("gray70", "gray30"), text_color=("gray10", "gray90"),
                   hover_color=("gray80", "gray25"))
+        self.update_btn = ctk.CTkButton(menu, text="⬆", width=10, height=32, fg_color=GREEN,
+                                        hover_color="#25804a", command=self._update_clicked)
+        self.update_rel = None
         ctk.CTkButton(menu, text=_("❔ Rehber"), command=lambda: WelcomeDialog(self), **mb).pack(side="left", padx=4)
+        self.first_menu_btn = menu.winfo_children()[-1]
         ctk.CTkButton(menu, text=_("🕘 Geçmiş"), command=lambda: HistoryDialog(self), **mb).pack(side="left", padx=4)
         ctk.CTkButton(menu, text=_("⚙ Ayarlar"), command=lambda: SettingsDialog(self), **mb).pack(side="left", padx=4)
         ctk.CTkButton(menu, text=_("ℹ Hakkında"), command=lambda: AboutDialog(self), **mb).pack(side="left", padx=4)
@@ -628,6 +639,93 @@ class App(ctk.CTk):
         self.refresh_sidebar()
         self.render_rows()
 
+    # ---------------------------------------------------------------- updates
+    def check_updates(self, manual: bool = False):
+        if self.update_busy:
+            return
+        self.update_busy = True
+        put = self.events.put
+
+        def work():
+            try:
+                put(("update_checked", (updater.check(), None, manual)))
+            except Exception as e:  # offline, rate limit...
+                put(("update_checked", (None, str(e), manual)))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _on_update_checked(self, payload):
+        rel, err, manual = payload
+        self.update_busy = False
+        if err:
+            if manual:
+                InfoDialog(self, _("Güncelleme"), _("Güncellemeler denetlenemedi. İnternet bağlantını kontrol et.\n\n{e}").format(e=err))
+            return
+        if rel is None:
+            if manual:
+                InfoDialog(self, _("Güncelleme"), _("En güncel sürümü kullanıyorsun ({v}). 🎉").format(v=__version__))
+            return
+        self.update_rel = rel
+        self.update_btn.configure(text=_("⬆ {v} var").format(v=rel.version))
+        self.update_btn.pack(side="left", padx=4, before=self.first_menu_btn)
+        if self.settings.auto_update and updater.can_self_update() and not manual:
+            self.download_update(rel, restart=False)
+        else:
+            UpdateDialog(self, rel)
+
+    def _update_clicked(self):
+        if self.pending_update:
+            UpdateDialog(self, self.update_rel, ready=True)
+        elif self.update_rel:
+            UpdateDialog(self, self.update_rel)
+
+    def download_update(self, rel, restart: bool):
+        if self.update_busy:
+            return
+        self.update_busy = True
+        put = self.events.put
+
+        def work():
+            try:
+                path = updater.download(rel, progress=lambda f: put(("update_progress", f)))
+                put(("update_ready", (rel, path, restart, None)))
+            except Exception as e:
+                put(("update_ready", (rel, None, restart, str(e))))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _on_update_progress(self, frac):
+        self.update_btn.configure(text=_("⬆ indiriliyor %{p}").format(p=int(frac * 100)))
+
+    def _on_update_ready(self, payload):
+        rel, path, restart, err = payload
+        self.update_busy = False
+        if err or not path:
+            self.update_btn.configure(text=_("⬆ {v} var").format(v=rel.version))
+            self.status.configure(text=_("⚠ Güncelleme indirilemedi: {e}").format(e=err))
+            return
+        self.pending_update = path
+        self.update_btn.configure(text=_("⬆ {v} hazır").format(v=rel.version))
+        if restart:
+            self.apply_update()
+        else:
+            self.status.configure(text=_("✅ DevSweep {v} indirildi. Kapattığında kendiliğinden kurulur.").format(v=rel.version))
+            UpdateDialog(self, rel, ready=True)
+
+    def apply_update(self):
+        """Install the downloaded version now and restart into it."""
+        if not self.pending_update:
+            return
+        if self.busy:
+            InfoDialog(self, _("Güncelleme"), _("Şu an bir işlem sürüyor. Güncelleme, DevSweep'i kapattığında kurulacak."))
+            return
+        updater.install(self.pending_update, restart=True)
+        self.pending_update = None
+        self.destroy()
+
+    def on_close(self):
+        if self.pending_update:
+            updater.install(self.pending_update, restart=False)
+        self.destroy()
+
     def restart(self):
         """Start a fresh DevSweep process and close this one."""
         if getattr(sys, "frozen", False):
@@ -681,6 +779,7 @@ class WelcomeDialog(ctk.CTkToplevel):
         self.next_btn.pack(side="right")
         self.shortcut = ctk.BooleanVar(value=IS_WIN and getattr(sys, "frozen", False))
         self.trash = ctk.BooleanVar(value=master.settings.to_trash)
+        self.autoupd = ctk.BooleanVar(value=master.settings.auto_update)
         self.protocol("WM_DELETE_WINDOW", self.finish)
         self.pages = [self.p_hello, self.p_how, self.p_safe, self.p_ready]
         self.show(0)
@@ -757,14 +856,16 @@ class WelcomeDialog(ctk.CTkToplevel):
 
     def p_ready(self):
         self._h(_("Hazırsın!"))
-        self._p(_("Son iki küçük seçim. İkisini de sonra Ayarlar'dan değiştirebilirsin."), text_color=MUTED)
+        self._p(_("Son birkaç küçük seçim. Hepsini sonra Ayarlar'dan değiştirebilirsin."), text_color=MUTED)
         box = ctk.CTkFrame(self.body, fg_color=("gray90", "gray18"), corner_radius=12)
         box.pack(fill="x", pady=14)
         if IS_WIN:
             ctk.CTkCheckBox(box, text=_("Masaüstüne DevSweep kısayolu ekle"), variable=self.shortcut).pack(
                 anchor="w", padx=18, pady=(16, 8))
         ctk.CTkCheckBox(box, text=_("Silinenleri Geri Dönüşüm Kutusu'na gönder (daha temkinli, ama yer hemen açılmaz)"),
-                        variable=self.trash).pack(anchor="w", padx=18, pady=(8, 16))
+                        variable=self.trash).pack(anchor="w", padx=18, pady=8)
+        ctk.CTkCheckBox(box, text=_("Güncellemeleri otomatik al (yeni sürüm çıkınca kendiliğinden indirilir)"),
+                        variable=self.autoupd).pack(anchor="w", padx=18, pady=(8, 16))
         self._p(_("İpucu: En çok yer genelde 'Proje artıkları' ve 'Paket önbellekleri'nde çıkar. "
                 "'30+ gün kullanılmayan' filtresiyle başla."), text_color=MUTED)
         self._p(_("Bu rehberi istediğin zaman üstteki '❔ Rehber' butonundan tekrar açabilirsin."), text_color=MUTED)
@@ -775,6 +876,7 @@ class WelcomeDialog(ctk.CTkToplevel):
         s.welcomed = True
         if self.page == len(self.pages) - 1:
             s.to_trash = self.trash.get()
+            s.auto_update = self.autoupd.get()
             self.app.use_trash.set(s.to_trash)
             if IS_WIN and self.shortcut.get():
                 ok, msg = create_desktop_shortcut()
@@ -783,6 +885,44 @@ class WelcomeDialog(ctk.CTkToplevel):
         self.destroy()
         if first and not self.app.busy:
             self.app.status.configure(text=self.app.status.cget("text") + _("  ·  Soldaki kategorilerden başla."))
+
+
+class UpdateDialog(ctk.CTkToplevel):
+    """'A new version is out' (ready=False) or 'downloaded, restart?' (ready=True)."""
+
+    def __init__(self, master: App, rel, ready: bool = False):
+        super().__init__(master)
+        self.app = master
+        self.title(_("Güncelleme"))
+        self.geometry("560x460")
+        self.transient(master)
+        ctk.CTkLabel(self, text=_("🎉 DevSweep {v} çıktı!").format(v=rel.version),
+                     font=ctk.CTkFont(size=20, weight="bold")).pack(pady=(20, 4))
+        ctk.CTkLabel(self, text=_("Şu an kullandığın: {v}").format(v=__version__), text_color=MUTED).pack()
+        notes = ctk.CTkTextbox(self, wrap="word", font=ctk.CTkFont(size=12))
+        notes.pack(fill="both", expand=True, padx=20, pady=12)
+        notes.insert("1.0", rel.notes.strip() or _("Yenilikler için GitHub sayfasına bak."))
+        notes.configure(state="disabled")
+        btns = ctk.CTkFrame(self, fg_color="transparent")
+        btns.pack(pady=(0, 16))
+        if ready:
+            ctk.CTkLabel(self, text=_("İndirildi. Şimdi yeniden başlatabilir ya da DevSweep'i kapattığında kurulmasını bekleyebilirsin."),
+                         wraplength=500, text_color=MUTED).pack(before=btns, pady=(0, 8))
+            ctk.CTkButton(btns, text=_("Kapatınca kur"), fg_color="gray40", hover_color="gray30",
+                          command=self.destroy).pack(side="left", padx=8)
+            ctk.CTkButton(btns, text=_("Yeniden başlat ve güncelle"), fg_color=GREEN, hover_color="#25804a",
+                          command=lambda: (self.destroy(), master.apply_update())).pack(side="left", padx=8)
+        elif updater.can_self_update():
+            ctk.CTkButton(btns, text=_("Sonra"), fg_color="gray40", hover_color="gray30",
+                          command=self.destroy).pack(side="left", padx=8)
+            ctk.CTkButton(btns, text=_("Şimdi güncelle"), fg_color=GREEN, hover_color="#25804a",
+                          command=lambda: (self.destroy(), master.download_update(rel, restart=True))).pack(side="left", padx=8)
+        else:  # running from source: point to the release page
+            ctk.CTkButton(btns, text=_("Sonra"), fg_color="gray40", hover_color="gray30",
+                          command=self.destroy).pack(side="left", padx=8)
+            ctk.CTkButton(btns, text=_("İndirme sayfasını aç"), fg_color=GREEN, hover_color="#25804a",
+                          command=lambda: (self.destroy(), webbrowser.open(rel.page))).pack(side="left", padx=8)
+        self.after(50, self.lift)
 
 
 class InfoDialog(ctk.CTkToplevel):
@@ -977,6 +1117,16 @@ class SettingsDialog(ctk.CTkToplevel):
         self.preselect = ctk.BooleanVar(value=self.s.preselect_safe)
         ctk.CTkSwitch(body, text=_("Varsayılan olarak Geri Dönüşüm Kutusu'na gönder"), variable=self.to_trash).pack(anchor="w", pady=3)
         ctk.CTkSwitch(body, text=_("Taramadan sonra 'Güvenli' öğeleri otomatik seç"), variable=self.preselect).pack(anchor="w", pady=3)
+        _section(body, _("Güncellemeler"))
+        self.check_upd = ctk.BooleanVar(value=self.s.check_updates)
+        self.auto_upd = ctk.BooleanVar(value=self.s.auto_update)
+        ctk.CTkSwitch(body, text=_("Açılışta yeni sürüm var mı diye bak"), variable=self.check_upd).pack(anchor="w", pady=3)
+        ctk.CTkSwitch(body, text=_("Güncellemeleri otomatik al (indir, kapatınca kur)"), variable=self.auto_upd).pack(anchor="w", pady=3)
+        upd_row = ctk.CTkFrame(body, fg_color="transparent")
+        upd_row.pack(anchor="w", pady=3)
+        ctk.CTkButton(upd_row, text=_("Şimdi denetle"), width=120,
+                      command=lambda: self.app.check_updates(manual=True)).pack(side="left")
+        ctk.CTkLabel(upd_row, text=_("Kurulu sürüm: {v}").format(v=__version__), text_color=MUTED).pack(side="left", padx=10)
         self.temp_age = self._number(body, _("Temp klasöründe şu kadar saatten yeni dosyalara dokunma:"), self.s.temp_min_age_hours)
 
         _section(body, _("Neler taransın?"))
@@ -1059,6 +1209,8 @@ class SettingsDialog(ctk.CTkToplevel):
         s.lang = {v: k for k, v in LANGUAGES.items()}.get(self.lang.get(), "auto")
         s.to_trash = self.to_trash.get()
         s.preselect_safe = self.preselect.get()
+        s.check_updates = self.check_upd.get()
+        s.auto_update = self.auto_upd.get()
         s.temp_min_age_hours = num(self.temp_age, 24)
         s.scan_projects = self.scan_projects.get()
         s.scan_programs = self.scan_programs.get()
@@ -1130,8 +1282,8 @@ class AboutDialog(ctk.CTkToplevel):
         ctk.CTkButton(links, text=_("GitHub sayfası"), width=130, command=lambda: webbrowser.open(REPO_URL)).pack(side="left", padx=4)
         ctk.CTkButton(links, text=_("Hata bildir / öneri"), width=150,
                       command=lambda: webbrowser.open(REPO_URL + "/issues/new")).pack(side="left", padx=4)
-        ctk.CTkButton(links, text=_("Güncellemeler"), width=120,
-                      command=lambda: webbrowser.open(REPO_URL + "/releases")).pack(side="left", padx=4)
+        ctk.CTkButton(links, text=_("Güncellemeleri denetle"), width=150,
+                      command=lambda: master.check_updates(manual=True)).pack(side="left", padx=4)
         box = ctk.CTkTextbox(self, wrap="word", font=ctk.CTkFont(size=11))
         box.pack(fill="both", expand=True, padx=20, pady=14)
         box.insert("1.0", LICENSE_TEXT)

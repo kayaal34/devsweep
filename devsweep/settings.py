@@ -12,6 +12,8 @@ from .utils import app_data_dir
 class Settings:
     theme: str = "system"                 # system | dark | light
     lang: str = "auto"                    # auto | tr | en (applied on restart)
+    check_updates: bool = True            # look for a new release at startup
+    auto_update: bool = True              # download + install it without asking
     to_trash: bool = False                # default delete mode
     preselect_safe: bool = True           # tick Safe items after a scan
     scan_projects: bool = True

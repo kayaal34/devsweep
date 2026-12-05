@@ -5,9 +5,10 @@
 
 ### 🆕 Bu sürümde / What's new
 
-- 🌍 **İngilizce arayüz.** DevSweep artık Türkçe ve İngilizce konuşuyor. Dil, Windows'un diline göre kendiliğinden seçilir; **⚙ Ayarlar → Dil** kısmından değiştirebilirsin.
-- 🌍 **English UI.** DevSweep now speaks English and Turkish. It follows your Windows display language; switch it any time under **⚙ Settings → Language**.
-- "3 aydır kullanılmıyor" gibi süre etiketlerindeki Türkçe ek hataları düzeltildi.
+- ⬆ **Otomatik güncelleme.** Bundan sonraki sürümler kendiliğinden gelir: DevSweep yeni sürümü arka planda indirir, kapattığında kurar. Ayarlar → Güncellemeler'den kapatabilir ya da "Şimdi denetle" diyebilirsin.
+- ⬆ **Auto-update.** Future versions arrive on their own: DevSweep downloads them in the background and installs them when you close it. Turn it off or "Check now" under Settings → Updates.
+- 🌍 İngilizce arayüz (v0.2.0) / English UI (v0.2.0)
+
 
 ### ⬇ Nasıl kullanılır? / How to use
 

@@ -206,3 +206,36 @@ def test_language_override(monkeypatch):
     assert i18n.detect() == "en"
     monkeypatch.setenv("DEVSWEEP_LANG", "tr")
     assert i18n.detect() == "tr"
+
+
+def test_updater_versions_and_check(monkeypatch):
+    import io
+    import json as _json
+    from devsweep import updater
+    assert updater.is_newer("0.10.0", "0.9.9") and not updater.is_newer("0.2.0", "0.2.0")
+    assert updater.parse_version("v1.2.3-beta") == (1, 2, 3)
+    body = {"tag_name": "v99.0.0", "body": "notes", "html_url": "page",
+            "assets": [{"name": "DevSweep.exe", "browser_download_url": "u", "size": 5,
+                        "digest": "sha256:ABC"}]}
+    monkeypatch.setattr(updater.urllib.request, "urlopen",
+                        lambda req, timeout=0: io.BytesIO(_json.dumps(body).encode()))
+    rel = updater.check()
+    assert rel.version == "99.0.0" and rel.url == "u" and rel.size == 5 and rel.sha256 == "abc"
+    body["tag_name"] = "v0.0.1"
+    assert updater.check() is None
+
+
+def test_updater_download_verifies(tmp_path, monkeypatch):
+    import hashlib
+    import io
+    from devsweep import updater
+    data = b"new exe bytes"
+    monkeypatch.setattr(updater.sys, "executable", str(tmp_path / "DevSweep.exe"))
+    monkeypatch.setattr(updater.urllib.request, "urlopen", lambda req, timeout=0: io.BytesIO(data))
+    good = updater.Release("9.0.0", "", "", url="https://example.invalid/u", size=len(data), sha256=hashlib.sha256(data).hexdigest())
+    path = updater.download(good)
+    assert open(path, "rb").read() == data
+    bad = updater.Release("9.0.0", "", "", url="https://example.invalid/u", size=len(data), sha256="0" * 64)
+    with pytest.raises(RuntimeError):
+        updater.download(bad)
+    assert not (tmp_path / "DevSweep.exe.new").exists()
