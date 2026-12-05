@@ -10,6 +10,7 @@ Removal always runs the program's own uninstaller; we never delete program
 files by hand.
 """
 from __future__ import annotations
+from .i18n import _
 
 import codecs
 import datetime as dt
@@ -73,7 +74,7 @@ def user_assist() -> list[tuple[str, float]]:
             try:
                 with winreg.OpenKey(root, winreg.EnumKey(root, i) + r"\Count") as c:
                     for j in range(winreg.QueryInfoKey(c)[1]):
-                        name, data, _ = winreg.EnumValue(c, j)
+                        name, data, _t = winreg.EnumValue(c, j)
                         if not isinstance(data, bytes) or len(data) < 68:
                             continue
                         ts = _filetime(struct.unpack_from("<Q", data, 60)[0])
@@ -109,12 +110,12 @@ def split_command(cmd: str) -> tuple[str, str]:
     """'"C:\\x\\unins.exe" /S' -> ('C:\\x\\unins.exe', '/S')"""
     cmd = cmd.strip()
     if cmd.startswith('"'):
-        exe, _, rest = cmd[1:].partition('"')
+        exe, _q, rest = cmd[1:].partition('"')
         return exe, rest.strip()
     m = re.match(r"(.+?\.exe)(.*)$", cmd, re.I)
     if m:
         return m.group(1), m.group(2).strip()
-    exe, _, rest = cmd.partition(" ")
+    exe, _q, rest = cmd.partition(" ")
     return exe, rest
 
 
@@ -134,7 +135,7 @@ def _read_programs() -> list[dict]:
                     with winreg.OpenKey(root, sub) as k:
                         vals = {}
                         for j in range(winreg.QueryInfoKey(k)[1]):
-                            n, v, _ = winreg.EnumValue(k, j)
+                            n, v, _t = winreg.EnumValue(k, j)
                             vals[n] = v
                 except OSError:
                     continue
@@ -218,10 +219,10 @@ def find_programs(progress=None) -> list[Item]:
                 base = os.path.splitext(os.path.basename(entry))[0]
                 if base == clean or base.startswith(clean) or clean.startswith(base) and len(base) > 3:
                     last = max(last, ts)
-        source = "Windows kullanım kaydı" if last else ""
+        source = _("Windows kullanım kaydı") if last else ""
         ad = _appdata_activity(clean, str(p.get("Publisher") or ""), folders)
         if ad > last:
-            last, source = ad, "uygulama ayar klasörü"
+            last, source = ad, _("uygulama ayar klasörü")
 
         installed = 0.0
         m = re.fullmatch(r"(\d{4})(\d{2})(\d{2})", str(p.get("InstallDate") or ""))
@@ -233,15 +234,15 @@ def find_programs(progress=None) -> list[Item]:
 
         note = ""
         if not last:
-            note = "Açıldığına dair kayıt bulunamadı" + (" (tarih kurulum tarihidir)." if installed else ".")
+            note = _("Açıldığına dair kayıt bulunamadı") + (_(" (tarih kurulum tarihidir).") if installed else ".")
         size = int(p.get("EstimatedSize") or 0) * 1024 if isinstance(p.get("EstimatedSize"), int) else 0
         publisher = str(p.get("Publisher") or "").strip()
         version = str(p.get("DisplayVersion") or "").strip()
-        desc = " · ".join(x for x in (publisher, f"sürüm {version}" if version else "",
-                                      f"son kullanım kaynağı: {source}" if source else "") if x)
+        desc = " · ".join(x for x in (publisher, _("sürüm {v}").format(v=version) if version else "",
+                                      _("son kullanım kaynağı: {s}").format(s=source) if source else "") if x)
         items.append(Item(
             id=f"app:{p['_id']}", category="programs", name=name, risk=R.CAUTION,
-            description=desc or "Kurulu program", paths=[loc] if loc else [], kind="app",
+            description=desc or _("Kurulu program"), paths=[loc] if loc else [], kind="app",
             size=size, last_modified=last or installed, note=note,
             extra={"uninstall": str(p["UninstallString"]), "installed": installed,
                    "last_used": last, "needs_size": not size and bool(loc)},
@@ -257,15 +258,15 @@ def find_programs(progress=None) -> list[Item]:
 def run_uninstaller(item: Item) -> tuple[bool, str]:
     """Start the program's own uninstaller (Windows asks for admin if needed)."""
     if not IS_WIN:
-        return False, "Sadece Windows'ta destekleniyor."
+        return False, _("Sadece Windows'ta destekleniyor.")
     import ctypes
     exe, args = split_command(item.extra.get("uninstall", ""))
     if not exe:
-        return False, "Kaldırma komutu bulunamadı."
+        return False, _("Kaldırma komutu bulunamadı.")
     rc = ctypes.windll.shell32.ShellExecuteW(None, "open", exe, args or None, None, 1)
     if rc <= 32:
-        return False, f"Kaldırıcı başlatılamadı (kod {rc}). Windows Ayarlar > Uygulamalar'dan deneyebilirsin."
-    return True, "Kaldırıcı açıldı. Pencerede adımları tamamla, sonra 'Yeniden tara'ya bas."
+        return False, _("Kaldırıcı başlatılamadı (kod {rc}). Windows Ayarlar > Uygulamalar'dan deneyebilirsin.").format(rc=rc)
+    return True, _("Kaldırıcı açıldı. Pencerede adımları tamamla, sonra 'Yeniden tara'ya bas.")
 
 
 def open_windows_apps_settings() -> None:

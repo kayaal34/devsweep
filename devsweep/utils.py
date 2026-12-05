@@ -1,5 +1,6 @@
 """OS helpers: path variables, safe directory sizing, formatting."""
 from __future__ import annotations
+from .i18n import _
 
 import os
 import re
@@ -201,7 +202,7 @@ def app_data_dir() -> str:
 def create_desktop_shortcut(name: str = "DevSweep") -> tuple[bool, str]:
     """Put a DevSweep shortcut on the user's Desktop (Windows)."""
     if not IS_WIN:
-        return False, "Kısayol oluşturma şimdilik sadece Windows'ta var."
+        return False, _("Kısayol oluşturma şimdilik sadece Windows'ta var.")
     if getattr(sys, "frozen", False):
         target, args, workdir = sys.executable, "", os.path.dirname(sys.executable)
         icon = sys.executable
@@ -225,5 +226,5 @@ def create_desktop_shortcut(name: str = "DevSweep") -> tuple[bool, str]:
     except (OSError, subprocess.SubprocessError) as e:
         return False, str(e)
     if r.returncode != 0:
-        return False, (r.stderr or "bilinmeyen hata").strip().splitlines()[-1]
+        return False, (r.stderr or _("bilinmeyen hata")).strip().splitlines()[-1]
     return True, r.stdout.strip()

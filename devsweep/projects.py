@@ -1,5 +1,6 @@
 """Find rebuildable folders inside the user's projects (node_modules, build...)."""
 from __future__ import annotations
+from .i18n import _
 
 import glob
 import os
@@ -26,22 +27,22 @@ ARTIFACTS = [
     Artifact(".next", "Next.js build", ("package.json",), R.SAFE, "next build / next dev"),
     Artifact(".nuxt", "Nuxt build", ("package.json",), R.SAFE, "nuxt dev"),
     Artifact(".svelte-kit", "SvelteKit build", ("package.json",), R.SAFE, "vite dev"),
-    Artifact(".turbo", "Turborepo önbelleği", ("package.json",), R.SAFE, "turbo run"),
-    Artifact(".parcel-cache", "Parcel önbelleği", ("package.json",), R.SAFE, "parcel"),
-    Artifact(".angular", "Angular önbelleği", ("angular.json",), R.SAFE, "ng serve"),
-    Artifact(".expo", "Expo önbelleği", ("app.json", "package.json"), R.SAFE, "expo start"),
-    Artifact(".venv", "Python sanal ortamı", ("",), R.CAUTION, "python -m venv + pip install"),
-    Artifact("venv", "Python sanal ortamı", ("",), R.CAUTION, "python -m venv + pip install"),
+    Artifact(".turbo", _("Turborepo önbelleği"), ("package.json",), R.SAFE, "turbo run"),
+    Artifact(".parcel-cache", _("Parcel önbelleği"), ("package.json",), R.SAFE, "parcel"),
+    Artifact(".angular", _("Angular önbelleği"), ("angular.json",), R.SAFE, "ng serve"),
+    Artifact(".expo", _("Expo önbelleği"), ("app.json", "package.json"), R.SAFE, "expo start"),
+    Artifact(".venv", _("Python sanal ortamı"), ("",), R.CAUTION, "python -m venv + pip install"),
+    Artifact("venv", _("Python sanal ortamı"), ("",), R.CAUTION, "python -m venv + pip install"),
     Artifact("target", "Rust / Maven build", ("Cargo.toml", "pom.xml"), R.SAFE, "cargo build / mvn package"),
     Artifact("build", "Flutter / Gradle build", ("pubspec.yaml", "build.gradle", "build.gradle.kts"),
              R.SAFE, "flutter build / gradle build"),
-    Artifact(".gradle", "Proje Gradle önbelleği", ("settings.gradle", "settings.gradle.kts",
+    Artifact(".gradle", _("Proje Gradle önbelleği"), ("settings.gradle", "settings.gradle.kts",
              "build.gradle", "build.gradle.kts"), R.SAFE, "gradle build"),
     Artifact(".cxx", "Android NDK build", ("build.gradle", "build.gradle.kts"), R.SAFE, "gradle build"),
-    Artifact(".dart_tool", "Dart araç önbelleği", ("pubspec.yaml",), R.SAFE, "flutter pub get"),
+    Artifact(".dart_tool", _("Dart araç önbelleği"), ("pubspec.yaml",), R.SAFE, "flutter pub get"),
     Artifact("Pods", "CocoaPods", ("Podfile",), R.CAUTION, "pod install"),
-    Artifact("obj", ".NET ara dosyalar", ("*.csproj", "*.fsproj", "*.vbproj"), R.SAFE, "dotnet build"),
-    Artifact("bin", ".NET çıktıları", ("*.csproj", "*.fsproj", "*.vbproj"), R.SAFE, "dotnet build"),
+    Artifact("obj", _(".NET ara dosyalar"), ("*.csproj", "*.fsproj", "*.vbproj"), R.SAFE, "dotnet build"),
+    Artifact("bin", _(".NET çıktıları"), ("*.csproj", "*.fsproj", "*.vbproj"), R.SAFE, "dotnet build"),
 ]
 BY_NAME: dict[str, list[Artifact]] = {}
 for a in ARTIFACTS:
@@ -172,7 +173,7 @@ def _make_item(path: str, project: str, art: Artifact) -> Item:
     return Item(
         id=f"proj:{path}", category="projects", name=f"{proj_name} › {art.folder}",
         risk=art.risk,
-        description=f"{art.label}. Geri getirmek için projede: {art.regen}",
+        description=_("{label}. Geri getirmek için projede: {cmd}").format(label=art.label, cmd=art.regen),
         paths=[path], last_modified=activity,
     )
 

@@ -1,5 +1,6 @@
 """Turn rules into concrete items on this machine and measure them."""
 from __future__ import annotations
+from .i18n import _
 
 import fnmatch
 import glob
@@ -119,7 +120,7 @@ def expand_rule(rule: R.Rule, variables: dict[str, str] | None = None) -> list[I
                 newest[key] = it
         for it in newest.values():
             it.risk = R.RISKY
-            it.note = "En güncel sürüm: muhtemelen kullanıyorsun."
+            it.note = _("En güncel sürüm: muhtemelen kullanıyorsun.")
     return items
 
 
@@ -180,7 +181,7 @@ def docker_item() -> Item | None:
     except (OSError, subprocess.SubprocessError):
         out = None
     if out is None or out.returncode != 0:
-        item.note = "Docker kurulu ama çalışmıyor. Docker Desktop'ı açıp tekrar tara."
+        item.note = _("Docker kurulu ama çalışmıyor. Docker Desktop'ı açıp tekrar tara.")
         return item
     for line in out.stdout.splitlines():
         try:

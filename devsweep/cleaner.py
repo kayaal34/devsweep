@@ -1,5 +1,6 @@
 """Delete selected items safely and keep a log of everything removed."""
 from __future__ import annotations
+from .i18n import _
 
 import json
 import os
@@ -134,7 +135,7 @@ def _targets(item: Item) -> list[str]:
 def docker_prune() -> tuple[bool, str]:
     exe = shutil.which("docker")
     if not exe:
-        return False, "docker bulunamadı"
+        return False, _("docker bulunamadı")
     try:
         r = subprocess.run([exe, "system", "prune", "-a", "-f"], capture_output=True,
                            text=True, timeout=1800, creationflags=NO_WINDOW)
@@ -172,7 +173,7 @@ def clean(items: list[Item], to_trash: bool = False, dry_run: bool = False,
             if ok:
                 result.freed += cur.size
             else:
-                result.errors.append(f"Geri Dönüşüm Kutusu: {msg}")
+                result.errors.append(_("Geri Dönüşüm Kutusu") + f": {msg}")
             log_entries.append({"item": cur.id, "recycle_bin": True})
         elif cur.kind == "docker":
             if dry_run:
@@ -190,7 +191,7 @@ def clean(items: list[Item], to_trash: bool = False, dry_run: bool = False,
                     continue
                 keep.discard(p)
                 if os.path.normcase(os.path.normpath(p)) in protected:
-                    result.errors.append(f"Korumalı klasör atlandı: {p}")
+                    result.errors.append(_("Korumalı klasör atlandı: {p}").format(p=p))
                     continue
                 if dry_run:
                     result.freed += entry_size(p)[0]

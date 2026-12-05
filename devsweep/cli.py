@@ -1,5 +1,6 @@
 """Command line: `devsweep scan`, `devsweep clean`. No arguments opens the GUI."""
 from __future__ import annotations
+from .i18n import _
 
 import argparse
 import json
@@ -27,22 +28,22 @@ def main(argv: list[str] | None = None) -> int:
             stream.reconfigure(encoding="utf-8")
         except (AttributeError, ValueError):
             pass
-    p = argparse.ArgumentParser(prog="devsweep", description="Yazılımcı disk temizleyici")
+    p = argparse.ArgumentParser(prog="devsweep", description=_("Yazılımcı disk temizleyici"))
     p.add_argument("--version", action="version", version=__version__)
     sub = p.add_subparsers(dest="cmd")
-    s = sub.add_parser("scan", help="Temizlenebilir alanı listele (hiçbir şey silmez)")
-    s.add_argument("--json", action="store_true", help="JSON çıktı")
-    s.add_argument("--no-projects", action="store_true", help="Proje artıklarını tarama")
-    s.add_argument("--root", action="append", help="Projeleri sadece bu klasörde ara (tekrar edilebilir)")
-    c = sub.add_parser("clean", help="Seçilenleri temizle")
-    c.add_argument("--safe", action="store_true", help="Tüm 'Güvenli' önbellekleri seç")
-    c.add_argument("--id", action="append", default=[], help="Silinecek öğe kimliği (scan --json'dan)")
-    c.add_argument("--old-projects", type=int, metavar="GÜN",
-                   help="Bu kadar gündür dokunulmamış projelerin artıklarını seç")
+    s = sub.add_parser("scan", help=_("Temizlenebilir alanı listele (hiçbir şey silmez)"))
+    s.add_argument("--json", action="store_true", help=_("JSON çıktı"))
+    s.add_argument("--no-projects", action="store_true", help=_("Proje artıklarını tarama"))
+    s.add_argument("--root", action="append", help=_("Projeleri sadece bu klasörde ara (tekrar edilebilir)"))
+    c = sub.add_parser("clean", help=_("Seçilenleri temizle"))
+    c.add_argument("--safe", action="store_true", help=_("Tüm 'Güvenli' önbellekleri seç"))
+    c.add_argument("--id", action="append", default=[], help=_("Silinecek öğe kimliği (scan --json'dan)"))
+    c.add_argument("--old-projects", type=int, metavar=_("GÜN"),
+                   help=_("Bu kadar gündür dokunulmamış projelerin artıklarını seç"))
     c.add_argument("--root", action="append")
-    c.add_argument("--trash", action="store_true", help="Geri Dönüşüm Kutusu'na taşı")
-    c.add_argument("--dry-run", action="store_true", help="Silmeden ne olacağını göster")
-    c.add_argument("-y", "--yes", action="store_true", help="Onay sorma")
+    c.add_argument("--trash", action="store_true", help=_("Geri Dönüşüm Kutusu'na taşı"))
+    c.add_argument("--dry-run", action="store_true", help=_("Silmeden ne olacağını göster"))
+    c.add_argument("-y", "--yes", action="store_true", help=_("Onay sorma"))
     args = p.parse_args(argv)
 
     if args.cmd is None:
@@ -65,7 +66,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"\n== {cats[key]}  ({fmt_size(sum(i.size for i in group))})")
             for i in group:
                 print(f"  {fmt_size(i.size):>10}  {i.risk:<7}  {i.name}")
-        print(f"\nToplam: {fmt_size(sum(i.size for i in items))}")
+        print(f"\n{_('Toplam')}: {fmt_size(sum(i.size for i in items))}")
         return 0
 
     # clean
@@ -78,22 +79,22 @@ def main(argv: list[str] | None = None) -> int:
                           and (days_since(i.last_modified) or 0) >= args.old_projects))
     chosen = [i for i in items if i.selected]
     if not chosen:
-        print("Seçili öğe yok. --safe, --id veya --old-projects kullan.")
+        print(_("Seçili öğe yok. --safe, --id veya --old-projects kullan."))
         return 1
     for i in chosen:
         print(f"  {fmt_size(i.size):>10}  {i.risk:<7}  {i.name}")
-    print(f"Toplam: {fmt_size(selected_total(items))}")
+    print(f"{_('Toplam')}: {fmt_size(selected_total(items))}")
     if not (args.yes or args.dry_run):
-        if input("Silinsin mi? [e/H] ").strip().lower() not in ("e", "evet", "y", "yes"):
-            print("Vazgeçildi.")
+        if input(_("Silinsin mi? [e/H] ")).strip().lower() not in ("e", "evet", "y", "yes"):
+            print(_("Vazgeçildi."))
             return 1
     r = clean(items, to_trash=args.trash, dry_run=args.dry_run)
-    verb = "silinecekti (deneme)" if args.dry_run else "boşaltıldı"
-    print(f"{fmt_size(r.freed)} {verb}. Atlanan dosya: {r.skipped_files}")
+    verb = _("silinecekti (deneme)") if args.dry_run else _("boşaltıldı")
+    print(f"{fmt_size(r.freed)} {verb}. " + _("Atlanan dosya: {n}").format(n=r.skipped_files))
     for e in r.errors:
         print("  !", e)
     if r.log_path:
-        print("Kayıt:", r.log_path)
+        print(_("Kayıt:"), r.log_path)
     return 0
 
 

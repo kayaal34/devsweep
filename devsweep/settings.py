@@ -11,6 +11,7 @@ from .utils import app_data_dir
 @dataclass
 class Settings:
     theme: str = "system"                 # system | dark | light
+    lang: str = "auto"                    # auto | tr | en (applied on restart)
     to_trash: bool = False                # default delete mode
     preselect_safe: bool = True           # tick Safe items after a scan
     scan_projects: bool = True

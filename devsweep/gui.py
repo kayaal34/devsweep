@@ -1,5 +1,6 @@
 """DevSweep desktop window (CustomTkinter)."""
 from __future__ import annotations
+from .i18n import _
 
 import math
 import os
@@ -18,6 +19,7 @@ import customtkinter as ctk
 
 from . import __version__
 from . import rules as R
+from .i18n import LANG, LANGUAGES
 from .apps import find_programs, open_windows_apps_settings, run_uninstaller
 from .cleaner import clean
 from .files import find_files, recycle_bin_item
@@ -27,17 +29,17 @@ from .settings import Settings, history
 from .utils import IS_MAC, IS_WIN, app_data_dir, create_desktop_shortcut, fmt_size, running_process_names
 
 REPO_URL = "https://github.com/kayaal34/devsweep"
-THEMES = {"Sistem": "system", "Koyu": "dark", "Açık": "light"}
+THEMES = {_("Sistem"): "system", _("Koyu"): "dark", _("Açık"): "light"}
 
 RISK_STYLE = {
-    R.SAFE: ("Güvenli", "#2e9e5b"),
-    R.CAUTION: ("Dikkat", "#c98a12"),
-    R.RISKY: ("Riskli", "#d64545"),
+    R.SAFE: (_("Güvenli"), "#2e9e5b"),
+    R.CAUTION: (_("Dikkat"), "#c98a12"),
+    R.RISKY: (_("Riskli"), "#d64545"),
 }
-RISK_FILTER = {"Tümü": None, "Güvenli": R.SAFE, "Dikkat": R.CAUTION, "Riskli": R.RISKY}
-AGE_FILTER = {"Tüm zamanlar": 0, "30+ gün kullanılmayan": 30, "90+ gün kullanılmayan": 90,
-              "6+ ay kullanılmayan": 180, "1+ yıl kullanılmayan": 365}
-SORTS = ["Boyuta göre", "En eskiden yeniye", "İsme göre"]
+RISK_FILTER = {_("Tümü"): None, _("Güvenli"): R.SAFE, _("Dikkat"): R.CAUTION, _("Riskli"): R.RISKY}
+AGE_FILTER = {_("Tüm zamanlar"): 0, _("30+ gün kullanılmayan"): 30, _("90+ gün kullanılmayan"): 90,
+              _("6+ ay kullanılmayan"): 180, _("1+ yıl kullanılmayan"): 365}
+SORTS = [_("Boyuta göre"), _("En eskiden yeniye"), _("İsme göre")]
 MIN_VISIBLE = 1024 * 1024  # hide items under 1 MB unless asked
 ACCENT = "#3b82f6"
 GREEN = "#2e9e5b"
@@ -71,14 +73,23 @@ def open_in_file_manager(path: str) -> None:
 
 def ago(days: int | None) -> str:
     if days is None:
-        return "bilinmiyor"
+        return _("bilinmiyor")
     if days == 0:
-        return "bugün"
+        return _("bugün")
     if days < 60:
-        return f"{days} gün önce"
+        return _("{n} gün önce").format(n=days)
     if days < 730:
-        return f"{days // 30} ay önce"
-    return f"{days // 365} yıl önce"
+        return _("{n} ay önce").format(n=days // 30)
+    return _("{n} yıl önce").format(n=days // 365)
+
+
+def idle_for(days: int) -> str:
+    """'3 aydır' / 'for 3 months'."""
+    if days < 60:
+        return _("{n} gündür").format(n=days)
+    if days < 730:
+        return _("{n} aydır").format(n=days // 30)
+    return _("{n} yıldır").format(n=days // 365)
 
 
 def disk_root() -> str:
@@ -102,7 +113,7 @@ class App(ctk.CTk):
         self.settings = Settings.load()
         ctk.set_appearance_mode(self.settings.theme)
         ctk.set_default_color_theme("blue")
-        self.title(f"DevSweep {__version__} · Yazılımcı disk temizleyici")
+        self.title(f"DevSweep {__version__} · " + _("Yazılımcı disk temizleyici"))
         self.geometry("1220x800")
         self.minsize(1040, 660)
         icon = os.path.join(os.path.dirname(os.path.abspath(__file__)), "icon.ico")
@@ -117,8 +128,8 @@ class App(ctk.CTk):
         self.events: queue.Queue = queue.Queue()
         self.show_small = ctk.BooleanVar(value=False)
         self.use_trash = ctk.BooleanVar(value=self.settings.to_trash)
-        self.risk_filter = ctk.StringVar(value="Tümü")
-        self.age_filter = ctk.StringVar(value="Tüm zamanlar")
+        self.risk_filter = ctk.StringVar(value=_("Tümü"))
+        self.age_filter = ctk.StringVar(value=_("Tüm zamanlar"))
         self.sort_by = ctk.StringVar(value=SORTS[0])
         self.cat_buttons: dict[str, ctk.CTkButton] = {}
         self.cat_sizes: dict[str, ctk.CTkLabel] = {}
@@ -152,17 +163,17 @@ class App(ctk.CTk):
         title = ctk.CTkFrame(brand, fg_color="transparent")
         title.pack(side="left")
         ctk.CTkLabel(title, text="DevSweep", font=ctk.CTkFont(size=24, weight="bold")).pack(anchor="w")
-        ctk.CTkLabel(title, text="Silecek bir şey bulamıyorsan muhtemelen halının altına bakmamışsındır. "
-                                 "DevSweep bakar.", text_color=MUTED, wraplength=380, justify="left").pack(anchor="w")
+        ctk.CTkLabel(title, text=_("Silecek bir şey bulamıyorsan muhtemelen halının altına bakmamışsındır. "
+                                 "DevSweep bakar."), text_color=MUTED, wraplength=380, justify="left").pack(anchor="w")
         menu = ctk.CTkFrame(h, fg_color="transparent")
         menu.grid(row=0, column=1, padx=10, sticky="e")
         mb = dict(width=10, height=32, fg_color="transparent", border_width=1,
                   border_color=("gray70", "gray30"), text_color=("gray10", "gray90"),
                   hover_color=("gray80", "gray25"))
-        ctk.CTkButton(menu, text="❔ Rehber", command=lambda: WelcomeDialog(self), **mb).pack(side="left", padx=4)
-        ctk.CTkButton(menu, text="🕘 Geçmiş", command=lambda: HistoryDialog(self), **mb).pack(side="left", padx=4)
-        ctk.CTkButton(menu, text="⚙ Ayarlar", command=lambda: SettingsDialog(self), **mb).pack(side="left", padx=4)
-        ctk.CTkButton(menu, text="ℹ Hakkında", command=lambda: AboutDialog(self), **mb).pack(side="left", padx=4)
+        ctk.CTkButton(menu, text=_("❔ Rehber"), command=lambda: WelcomeDialog(self), **mb).pack(side="left", padx=4)
+        ctk.CTkButton(menu, text=_("🕘 Geçmiş"), command=lambda: HistoryDialog(self), **mb).pack(side="left", padx=4)
+        ctk.CTkButton(menu, text=_("⚙ Ayarlar"), command=lambda: SettingsDialog(self), **mb).pack(side="left", padx=4)
+        ctk.CTkButton(menu, text=_("ℹ Hakkında"), command=lambda: AboutDialog(self), **mb).pack(side="left", padx=4)
         disk = ctk.CTkFrame(h, fg_color="transparent")
         disk.grid(row=0, column=2, padx=20, pady=12, sticky="e")
         self.disk_label = ctk.CTkLabel(disk, text="", font=ctk.CTkFont(size=13))
@@ -175,7 +186,7 @@ class App(ctk.CTk):
         s.grid(row=1, column=0, sticky="nsw")
         s.grid_propagate(False)
         self.sidebar_bg = s.cget("fg_color")
-        self.scan_btn = ctk.CTkButton(s, text="Yeniden tara", height=40,
+        self.scan_btn = ctk.CTkButton(s, text=_("Yeniden tara"), height=40,
                                       font=ctk.CTkFont(size=14, weight="bold"), command=self.start_scan)
         self.scan_btn.pack(fill="x", padx=14, pady=(16, 6))
         self.total_label = ctk.CTkLabel(s, text="", text_color=MUTED, justify="left")
@@ -196,9 +207,9 @@ class App(ctk.CTk):
             self.cat_sizes[key] = size
         legend = ctk.CTkFrame(s, fg_color="transparent")
         legend.pack(side="bottom", fill="x", padx=16, pady=14)
-        for risk, text in ((R.SAFE, "Güvenli: kendiliğinden yeniden oluşur"),
-                           (R.CAUTION, "Dikkat: yeniden indirilir, zaman alır"),
-                           (R.RISKY, "Riskli: veri içerebilir, kontrol et")):
+        for risk, text in ((R.SAFE, _("Güvenli: kendiliğinden yeniden oluşur")),
+                           (R.CAUTION, _("Dikkat: yeniden indirilir, zaman alır")),
+                           (R.RISKY, _("Riskli: veri içerebilir, kontrol et"))):
             row = ctk.CTkFrame(legend, fg_color="transparent")
             row.pack(anchor="w", pady=1)
             ctk.CTkLabel(row, text="●", text_color=RISK_STYLE[risk][1]).pack(side="left")
@@ -220,11 +231,11 @@ class App(ctk.CTk):
         info = ctk.CTkFrame(m, fg_color=("#e8f0fe", "#1c2a3f"), corner_radius=10)
         info.grid(row=1, column=0, sticky="ew", pady=(6, 0))
         info.grid_columnconfigure(1, weight=1)
-        ctk.CTkLabel(info, text="Bu nedir?", font=ctk.CTkFont(size=12, weight="bold"), text_color=ACCENT,
+        ctk.CTkLabel(info, text=_("Bu nedir?"), font=ctk.CTkFont(size=12, weight="bold"), text_color=ACCENT,
                      width=110, anchor="nw").grid(row=0, column=0, sticky="nw", padx=(12, 4), pady=(8, 2))
         self.info_what = ctk.CTkLabel(info, text="", anchor="w", justify="left", wraplength=780)
         self.info_what.grid(row=0, column=1, sticky="ew", padx=(0, 12), pady=(8, 2))
-        ctk.CTkLabel(info, text="Silersen ne olur?", font=ctk.CTkFont(size=12, weight="bold"), text_color=GREEN,
+        ctk.CTkLabel(info, text=_("Silersen ne olur?"), font=ctk.CTkFont(size=12, weight="bold"), text_color=GREEN,
                      width=110, anchor="nw").grid(row=1, column=0, sticky="nw", padx=(12, 4), pady=(2, 8))
         self.info_after = ctk.CTkLabel(info, text="", anchor="w", justify="left", wraplength=780)
         self.info_after.grid(row=1, column=1, sticky="ew", padx=(0, 12), pady=(2, 8))
@@ -234,7 +245,7 @@ class App(ctk.CTk):
         # --- filters
         filt = ctk.CTkFrame(m, fg_color=("gray88", "gray17"), corner_radius=10)
         filt.grid(row=2, column=0, sticky="ew", pady=(8, 4))
-        self.search_entry = ctk.CTkEntry(filt, width=230, placeholder_text="Ara: isim veya klasör...")
+        self.search_entry = ctk.CTkEntry(filt, width=230, placeholder_text=_("Ara: isim veya klasör..."))
         self.search_entry.pack(side="left", padx=(10, 8), pady=8)
         self.search_entry.bind("<KeyRelease>", lambda _e: self._debounced_render())
         ctk.CTkSegmentedButton(filt, values=list(RISK_FILTER), variable=self.risk_filter,
@@ -243,7 +254,7 @@ class App(ctk.CTk):
                           command=lambda _v: self.render_rows()).pack(side="left", padx=6)
         ctk.CTkOptionMenu(filt, values=SORTS, variable=self.sort_by, width=160,
                           command=lambda _v: self.render_rows()).pack(side="left", padx=6)
-        ctk.CTkButton(filt, text="Sıfırla", width=60, fg_color="transparent", border_width=1,
+        ctk.CTkButton(filt, text=_("Sıfırla"), width=60, fg_color="transparent", border_width=1,
                       text_color=("gray10", "gray90"), command=self.reset_filters).pack(side="left", padx=6)
 
         # --- bulk actions
@@ -252,16 +263,16 @@ class App(ctk.CTk):
         small = dict(height=28, width=10, fg_color=("gray85", "gray25"), text_color=("gray10", "gray90"),
                      hover_color=("gray75", "gray35"))
         self.bulk_buttons = [
-            ctk.CTkButton(self.bar, text="Görünenlerin hepsini seç", command=lambda: self._bulk("all"), **small),
-            ctk.CTkButton(self.bar, text="Seçimi kaldır", command=lambda: self._bulk("none"), **small),
-            ctk.CTkButton(self.bar, text="Sadece güvenlileri seç", command=lambda: self._bulk("safe"), **small),
+            ctk.CTkButton(self.bar, text=_("Görünenlerin hepsini seç"), command=lambda: self._bulk("all"), **small),
+            ctk.CTkButton(self.bar, text=_("Seçimi kaldır"), command=lambda: self._bulk("none"), **small),
+            ctk.CTkButton(self.bar, text=_("Sadece güvenlileri seç"), command=lambda: self._bulk("safe"), **small),
         ]
-        self.apps_hint = ctk.CTkLabel(self.bar, text="Programlar kendi kaldırıcılarıyla, tek tek kaldırılır. "
-                                                     "Yaş filtresiyle uzun süredir açmadıklarını bul.",
+        self.apps_hint = ctk.CTkLabel(self.bar, text=_("Programlar kendi kaldırıcılarıyla, tek tek kaldırılır. "
+                                                     "Yaş filtresiyle uzun süredir açmadıklarını bul."),
                                       text_color=MUTED)
-        self.apps_settings = ctk.CTkButton(self.bar, text="Windows Ayarlar'da aç",
+        self.apps_settings = ctk.CTkButton(self.bar, text=_("Windows Ayarlar'da aç"),
                                            command=open_windows_apps_settings, **small)
-        self.small_switch = ctk.CTkSwitch(self.bar, text="1 MB altını da göster", variable=self.show_small,
+        self.small_switch = ctk.CTkSwitch(self.bar, text=_("1 MB altını da göster"), variable=self.show_small,
                                           command=self.render_rows)
         self.small_switch.pack(side="right")
         self.list_frame = ctk.CTkScrollableFrame(m, fg_color=("gray95", "gray12"))
@@ -274,18 +285,18 @@ class App(ctk.CTk):
         f.grid_columnconfigure(0, weight=1)
         left = ctk.CTkFrame(f, fg_color="transparent")
         left.grid(row=0, column=0, sticky="ew", padx=16, pady=10)
-        self.status = ctk.CTkLabel(left, text="Hazır", anchor="w", text_color=MUTED)
+        self.status = ctk.CTkLabel(left, text=_("Hazır"), anchor="w", text_color=MUTED)
         self.status.pack(fill="x")
         self.progress = ctk.CTkProgressBar(left, height=8)
         self.progress.pack(fill="x", pady=(4, 0))
         self.progress.set(0)
         right = ctk.CTkFrame(f, fg_color="transparent")
         right.grid(row=0, column=1, padx=16, pady=10)
-        ctk.CTkSwitch(right, text="Geri Dönüşüm Kutusu'na gönder", variable=self.use_trash).grid(
+        ctk.CTkSwitch(right, text=_("Geri Dönüşüm Kutusu'na gönder"), variable=self.use_trash).grid(
             row=0, column=0, padx=(0, 16))
         self.sel_label = ctk.CTkLabel(right, text="", font=ctk.CTkFont(size=14, weight="bold"))
         self.sel_label.grid(row=0, column=1, padx=(0, 16))
-        self.clean_btn = ctk.CTkButton(right, text="Temizle", width=140, height=40,
+        self.clean_btn = ctk.CTkButton(right, text=_("Temizle"), width=140, height=40,
                                        fg_color=RED, hover_color="#b53636",
                                        font=ctk.CTkFont(size=15, weight="bold"), command=self.ask_clean)
         self.clean_btn.grid(row=0, column=2)
@@ -295,15 +306,15 @@ class App(ctk.CTk):
         u = usage or disk_usage()
         if not u:
             return
-        self.disk_label.configure(text=f"{disk_root()}  {fmt_size(u.free)} boş / {fmt_size(u.total)}")
+        self.disk_label.configure(text=_("{root}  {free} boş / {total}").format(root=disk_root(), free=fmt_size(u.free), total=fmt_size(u.total)))
         self.disk_bar.set(u.used / u.total)
         self.disk_bar.configure(progress_color=RED if u.free / u.total < 0.1 else ACCENT)
 
     def reset_filters(self):
         self.search_entry.delete(0, "end")
         self.focus_set()
-        self.risk_filter.set("Tümü")
-        self.age_filter.set("Tüm zamanlar")
+        self.risk_filter.set(_("Tümü"))
+        self.age_filter.set(_("Tüm zamanlar"))
         self.sort_by.set(SORTS[0])
         self.render_rows()
 
@@ -347,14 +358,14 @@ class App(ctk.CTk):
                                           bg_color=SELECTED_BG if active else self.sidebar_bg)
         cleanable = [i for i in self.items if i.kind != "app"]
         self.total_label.configure(
-            text=f"Temizlenebilir: {fmt_size(sum(i.size for i in cleanable))}\n{len(self.items)} öğe")
+            text=_("Temizlenebilir: {size}\n{n} öğe").format(size=fmt_size(sum(i.size for i in cleanable)), n=len(self.items)))
         if self.session_freed:
-            self.session_label.configure(text=f"✨ Bu oturumda boşaltılan: {fmt_size(self.session_freed)}")
+            self.session_label.configure(text=_("✨ Bu oturumda boşaltılan: {size}").format(size=fmt_size(self.session_freed)))
         self.refresh_selection()
 
     def refresh_selection(self):
         sel = [i for i in self.items if i.selected]
-        self.sel_label.configure(text=f"Seçili: {len(sel)} öğe · {fmt_size(selected_total(self.items))}")
+        self.sel_label.configure(text=_("Seçili: {n} öğe · {size}").format(n=len(sel), size=fmt_size(selected_total(self.items))))
 
     def show_category(self, key: str):
         self.current_cat = key
@@ -372,7 +383,7 @@ class App(ctk.CTk):
         what, after = R.CATEGORY_INFO.get(self.current_cat, ("", ""))
         self.info_what.configure(text=what)
         self.info_after.configure(text=after)
-        self.count_label.configure(text=f"{len(visible)} / {total} öğe gösteriliyor" if total else "")
+        self.count_label.configure(text=_("{shown} / {total} öğe gösteriliyor").format(shown=len(visible), total=total) if total else "")
         programs = self.current_cat == "programs"
         for b in self.bulk_buttons:
             b.pack_forget()
@@ -387,19 +398,19 @@ class App(ctk.CTk):
         self.list_frame._parent_canvas.yview_moveto(0)
         if not visible:
             if self.busy:
-                msg = "Taranıyor..."
+                msg = _("Taranıyor...")
             elif total:
-                msg = "Filtrelere uyan öğe yok. Filtreleri gevşet ya da 'Sıfırla'ya bas."
+                msg = _("Filtrelere uyan öğe yok. Filtreleri gevşet ya da 'Sıfırla'ya bas.")
             else:
-                msg = ("Burada temizlenecek bir şey yok. 🎉\n"
+                msg = (_("Burada temizlenecek bir şey yok. 🎉\n"
                        "Diğer kategorilere de bak: silecek bir şey bulamıyorsan muhtemelen halının altına "
-                       "bakmamışsındır.\nEski projelerdeki node_modules'ler ve önbellekler genelde orada saklanır.")
+                       "bakmamışsındır.\nEski projelerdeki node_modules'ler ve önbellekler genelde orada saklanır."))
             ctk.CTkLabel(self.list_frame, text=msg, text_color=MUTED).grid(row=0, column=0, columnspan=4, pady=40)
             return
         for r, item in enumerate(visible[:300]):
             self._row(r, item)
         if len(visible) > 300:
-            ctk.CTkLabel(self.list_frame, text=f"+{len(visible) - 300} öğe daha. Aramayı daralt.",
+            ctk.CTkLabel(self.list_frame, text=_("+{n} öğe daha. Aramayı daralt.").format(n=len(visible) - 300),
                          text_color=MUTED).grid(row=301, column=0, columnspan=4, pady=10)
 
     def _row(self, r: int, item: Item):
@@ -423,21 +434,22 @@ class App(ctk.CTk):
         days = days_since(item.last_modified)
         if item.kind == "app":
             if item.extra.get("last_used"):
-                when = f"Son açılış: {ago(days)}"
+                when = _("Son açılış") + ": " + ago(days)
             else:
-                when = f"Kurulum: {ago(days)}"
+                when = _("Kurulum") + ": " + ago(days)
         elif item.category == "projects":
-            when = f"Projede son değişiklik: {ago(days)}" if days is not None else ""
+            when = _("Projede son değişiklik") + ": " + ago(days) if days is not None else ""
         elif item.category == "files":
-            when = f"Dosya tarihi: {ago(days)}" if days is not None else ""
+            when = _("Dosya tarihi") + ": " + ago(days) if days is not None else ""
         else:
-            when = f"Son kullanım: {ago(days)}" if days is not None else ""
+            when = _("Son kullanım") + ": " + ago(days) if days is not None else ""
         desc = item.description + (f"  ·  {when}" if when else "")
         ctk.CTkLabel(body, text=desc, anchor="w", justify="left", wraplength=640,
                      text_color=MUTED, font=ctk.CTkFont(size=12)).pack(fill="x")
         if days is not None and days >= 90:
-            verb = "dokunulmamış" if item.category in ("files", "projects") else "kullanılmıyor"
-            ctk.CTkLabel(body, text=f"◔ {ago(days).replace(' önce', '')}dır {verb}", anchor="w",
+            idle = (_("{span} dokunulmamış") if item.category in ("files", "projects")
+                    else _("{span} kullanılmıyor")).format(span=idle_for(days))
+            ctk.CTkLabel(body, text="◔ " + idle, anchor="w",
                          text_color=AMBER, font=ctk.CTkFont(size=12, weight="bold")).pack(fill="x")
         if item.note:
             ctk.CTkLabel(body, text="⚠ " + item.note, anchor="w", text_color=RED,
@@ -447,12 +459,12 @@ class App(ctk.CTk):
                              font=ctk.CTkFont(size=11), cursor="hand2")
             p.pack(fill="x")
             p.bind("<Button-1>", lambda _e, path=item.paths[0]: open_in_file_manager(path))
-        hide = ctk.CTkLabel(body, text="Bunu bir daha gösterme", anchor="w", text_color=("gray55", "gray45"),
+        hide = ctk.CTkLabel(body, text=_("Bunu bir daha gösterme"), anchor="w", text_color=("gray55", "gray45"),
                             font=ctk.CTkFont(size=11, underline=True), cursor="hand2")
         hide.pack(anchor="w")
         hide.bind("<Button-1>", lambda _e, it=item: self.ignore_item(it))
         if item.kind == "app":
-            ctk.CTkButton(self.list_frame, text="Kaldır", width=72, height=28, fg_color="transparent",
+            ctk.CTkButton(self.list_frame, text=_("Kaldır"), width=72, height=28, fg_color="transparent",
                           border_width=1, border_color=RED, text_color=RED, hover_color=("#fde2e2", "#3a1f1f"),
                           command=lambda it=item: self.ask_uninstall(it)).grid(
                 row=r, column=2, padx=8, pady=10, sticky="n")
@@ -510,8 +522,8 @@ class App(ctk.CTk):
         self.set_busy(False)
         self.progress.set(1)
         cleanable = sum(i.size for i in items if i.kind != "app")
-        self.status.configure(text=f"Tarama bitti: {fmt_size(cleanable)} temizlenebilir alan bulundu. "
-                                   "Güvenli olanlar önceden seçildi.")
+        self.status.configure(text=_("Tarama bitti: {size} temizlenebilir alan bulundu. "
+                                     "Güvenli olanlar önceden seçildi.").format(size=fmt_size(cleanable)))
         self.refresh_sidebar()
         self.render_rows()
 
@@ -526,7 +538,7 @@ class App(ctk.CTk):
             i.selected = False
         self.refresh_sidebar()
         self.render_rows()
-        where = "Geri Dönüşüm Kutusu'na taşındı" if result.to_trash else "boşaltıldı"
+        where = _("Geri Dönüşüm Kutusu'na taşındı") if result.to_trash else _("boşaltıldı")
         self.status.configure(text=f"✅ {fmt_size(result.freed)} {where}.")
         CleanResultDialog(self, result, before, after)
 
@@ -542,41 +554,41 @@ class App(ctk.CTk):
 
     def _scan_worker(self):
         put = self.events.put
-        put(("status", ("Önbellekler ve araç klasörleri aranıyor...", 0.02)))
+        put(("status", (_("Önbellekler ve araç klasörleri aranıyor..."), 0.02)))
         s = self.settings
         items = collect_items()
         for i in items:
             if i.contents_only:
                 i.min_age_hours = s.temp_min_age_hours
         if s.scan_projects:
-            put(("status", ("Projeler aranıyor (node_modules, build, venv...)...", 0.05)))
+            put(("status", (_("Projeler aranıyor (node_modules, build, venv...)..."), 0.05)))
             roots = default_roots() + [r for r in s.extra_roots if os.path.isdir(r)]
-            items += find_artifacts(roots, progress=lambda d: put(("status", (f"Projeler aranıyor: {d}", None))))
+            items += find_artifacts(roots, progress=lambda d: put(("status", (_("Projeler aranıyor: {d}").format(d=d), None))))
 
         def prog(done, total, item):
-            put(("status", (f"Boyutlar hesaplanıyor ({done}/{total}): {item.name}", 0.05 + 0.85 * done / total)))
+            put(("status", (_("Boyutlar hesaplanıyor ({done}/{total}): {name}").format(done=done, total=total, name=item.name), 0.05 + 0.85 * done / total)))
 
         measure_all(items, progress=prog)
         extras = []
         if s.scan_large_files:
-            extras.append(("Büyük dosyalar ve eski kurulum dosyaları aranıyor...",
+            extras.append((_("Büyük dosyalar ve eski kurulum dosyaları aranıyor..."),
                            lambda: find_files(s.large_file_mb, s.old_download_days)))
         if s.scan_programs:
-            extras.append(("Kurulu programlar ve son kullanım tarihleri okunuyor...", find_programs))
-        extras.append(("Geri Dönüşüm Kutusu kontrol ediliyor...", lambda: [b for b in [recycle_bin_item()] if b]))
+            extras.append((_("Kurulu programlar ve son kullanım tarihleri okunuyor..."), find_programs))
+        extras.append((_("Geri Dönüşüm Kutusu kontrol ediliyor..."), lambda: [b for b in [recycle_bin_item()] if b]))
         for n, (text, fn) in enumerate(extras):
             put(("status", (text, 0.9 + 0.1 * n / len(extras))))
             try:
                 items += fn()
             except Exception as e:  # noqa: BLE001 - optional steps must not break the scan
-                put(("status", (f"{text} başarısız: {e}", None)))
+                put(("status", (_("{step} başarısız: {e}").format(step=text, e=e), None)))
         items = [i for i in items if not s.is_ignored(i)]
         put(("scan_done", items))
 
     def ask_clean(self):
         sel = [i for i in self.items if i.selected]
         if not sel or self.busy:
-            InfoDialog(self, "Seçim yok", "Önce temizlenecek öğeleri seç.")
+            InfoDialog(self, _("Seçim yok"), _("Önce temizlenecek öğeleri seç."))
             return
         ConfirmDialog(self, sel, self.use_trash.get(), self.run_clean)
 
@@ -591,12 +603,13 @@ class App(ctk.CTk):
 
         def prog(done, total, item, freed):
             name = item.name if item else "bitti"
-            put(("status", (f"🧹 Temizleniyor ({done}/{total}): {name}  ·  {fmt_size(freed)} boşaltıldı",
+            put(("status", (_("🧹 Temizleniyor ({done}/{total}): {name}  ·  {size} boşaltıldı").format(
+                done=done, total=total, name=name, size=fmt_size(freed)),
                             done / max(total, 1))))
 
         chosen = [i for i in self.items if i.selected]
         result = clean(self.items, to_trash=to_trash, progress=prog)
-        put(("status", ("Kalan boyutlar kontrol ediliyor...", None)))
+        put(("status", (_("Kalan boyutlar kontrol ediliyor..."), None)))
         for i in chosen:
             if i.kind == "path":
                 i.path_sizes.clear()
@@ -611,22 +624,36 @@ class App(ctk.CTk):
             self.settings.ignored.append(key)
             self.settings.save()
         self.items = [i for i in self.items if not self.settings.is_ignored(i)]
-        self.status.configure(text=f"'{item.name}' gizlendi. Ayarlar > Gizlenenler'den geri alabilirsin.")
+        self.status.configure(text=_("'{name}' gizlendi. Ayarlar > Gizlenenler'den geri alabilirsin.").format(name=item.name))
         self.refresh_sidebar()
         self.render_rows()
 
+    def restart(self):
+        """Start a fresh DevSweep process and close this one."""
+        if getattr(sys, "frozen", False):
+            cmd = [sys.executable]
+        else:
+            exe = sys.executable
+            if IS_WIN and exe.lower().endswith("python.exe"):
+                exe = exe[:-10] + "pythonw.exe"
+            cmd = [exe, "-m", "devsweep"]
+        env = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1")  # fresh onefile unpack
+        subprocess.Popen(cmd, close_fds=True, env=env)
+        self.destroy()
+
     def ask_uninstall(self, item: Item):
         when = ago(days_since(item.last_modified))
-        text = (f"{item.name}\n\nBoyut: {fmt_size(item.size) if item.size else 'bilinmiyor'}\n"
-                f"{'Son açılış' if item.extra.get('last_used') else 'Kurulum'}: {when}\n\n"
-                "Programın kendi kaldırıcısı açılacak. Windows yönetici izni isteyebilir. "
-                "Kaldırma bitince 'Yeniden tara'ya bas.")
+        size = fmt_size(item.size) if item.size else _("bilinmiyor")
+        text = (f"{item.name}\n\n{_('Boyut')}: {size}\n"
+                f"{_('Son açılış') if item.extra.get('last_used') else _('Kurulum')}: {when}\n\n"
+                + _("Programın kendi kaldırıcısı açılacak. Windows yönetici izni isteyebilir. "
+                    "Kaldırma bitince 'Yeniden tara'ya bas."))
 
         def go():
             ok, msg = run_uninstaller(item)
             self.status.configure(text=("✅ " if ok else "⚠ ") + msg)
 
-        ConfirmTextDialog(self, "Programı kaldır", text, "Kaldırıcıyı aç", go)
+        ConfirmTextDialog(self, _("Programı kaldır"), text, _("Kaldırıcıyı aç"), go)
 
 
 # ----------------------------------------------------------------- dialogs
@@ -636,7 +663,7 @@ class WelcomeDialog(ctk.CTkToplevel):
     def __init__(self, master: App):
         super().__init__(master)
         self.app = master
-        self.title("DevSweep'e hoş geldin")
+        self.title(_("DevSweep'e hoş geldin"))
         self.geometry("640x600")
         self.resizable(False, False)
         self.transient(master)
@@ -645,12 +672,12 @@ class WelcomeDialog(ctk.CTkToplevel):
         self.body.pack(fill="both", expand=True, padx=34, pady=(24, 6))
         nav = ctk.CTkFrame(self, fg_color="transparent")
         nav.pack(fill="x", padx=34, pady=(0, 20))
-        self.back_btn = ctk.CTkButton(nav, text="← Geri", width=90, fg_color="transparent", border_width=1,
+        self.back_btn = ctk.CTkButton(nav, text=_("← Geri"), width=90, fg_color="transparent", border_width=1,
                                       text_color=("gray10", "gray90"), command=lambda: self.show(self.page - 1))
         self.back_btn.pack(side="left")
         self.dots = ctk.CTkLabel(nav, text="", font=ctk.CTkFont(size=18))
         self.dots.pack(side="left", expand=True)
-        self.next_btn = ctk.CTkButton(nav, text="İleri →", width=150, command=lambda: self.show(self.page + 1))
+        self.next_btn = ctk.CTkButton(nav, text=_("İleri →"), width=150, command=lambda: self.show(self.page + 1))
         self.next_btn.pack(side="right")
         self.shortcut = ctk.BooleanVar(value=IS_WIN and getattr(sys, "frozen", False))
         self.trash = ctk.BooleanVar(value=master.settings.to_trash)
@@ -677,7 +704,7 @@ class WelcomeDialog(ctk.CTkToplevel):
         self.dots.configure(text="  ".join("●" if i == self.page else "○" for i in range(len(self.pages))))
         self.back_btn.configure(state="normal" if self.page else "disabled")
         last = self.page == len(self.pages) - 1
-        self.next_btn.configure(text="Başlayalım! 🧹" if last else "İleri →",
+        self.next_btn.configure(text=_("Başlayalım! 🧹") if last else _("İleri →"),
                                 fg_color=GREEN if last else ACCENT)
 
     def p_hello(self):
@@ -685,21 +712,21 @@ class WelcomeDialog(ctk.CTkToplevel):
         if self._img:
             tk.Label(self.body, image=self._img, bd=0,
                      bg=self._apply_appearance_mode(self.cget("fg_color"))).pack(pady=(0, 6))
-        self._h("Merhaba! Ben DevSweep.")
-        self._p("Yazılımcı bilgisayarlarında sessizce biriken çöpü bulurum: paket önbellekleri, eski "
-                "emülatörler, unutulmuş node_modules klasörleri, aylardır açılmayan programlar.")
-        self._p("Silecek bir şey bulamıyorsan muhtemelen halının altına bakmamışsındır. Ben bakarım. 😉",
+        self._h(_("Merhaba! Ben DevSweep."))
+        self._p(_("Yazılımcı bilgisayarlarında sessizce biriken çöpü bulurum: paket önbellekleri, eski "
+                "emülatörler, unutulmuş node_modules klasörleri, aylardır açılmayan programlar."))
+        self._p(_("Silecek bir şey bulamıyorsan muhtemelen halının altına bakmamışsındır. Ben bakarım. 😉"),
                 text_color=AMBER, font=ctk.CTkFont(size=13, weight="bold"))
-        self._p("Şu an arka planda bilgisayarını tarıyorum. Hiçbir şey silmiyorum, sadece bakıyorum.",
+        self._p(_("Şu an arka planda bilgisayarını tarıyorum. Hiçbir şey silmiyorum, sadece bakıyorum."),
                 text_color=MUTED)
 
     def p_how(self):
-        self._h("3 adımda temizlik")
-        steps = [("1", "Tara", "Açılır açılmaz kendiliğinden tarar. İstediğin zaman 'Yeniden tara'ya basabilirsin."),
-                 ("2", "Seç", "Soldaki kategorilerde gez. Her kategorinin başında 'Bu nedir? / Silersen ne olur?' "
-                              "açıklaması var. Filtrelerle '1 yıldır kullanılmayan' gibi aramalar yap."),
-                 ("3", "Temizle", "Sağ alttaki 'Temizle'ye bas. Önce ne silineceğini gösteririm, onaylarsan "
-                                  "silerim ve ne kadar yer açtığını gösteririm.")]
+        self._h(_("3 adımda temizlik"))
+        steps = [("1", _("Tara"), _("Açılır açılmaz kendiliğinden tarar. İstediğin zaman 'Yeniden tara'ya basabilirsin.")),
+                 ("2", _("Seç"), _("Soldaki kategorilerde gez. Her kategorinin başında 'Bu nedir? / Silersen ne olur?' "
+                              "açıklaması var. Filtrelerle '1 yıldır kullanılmayan' gibi aramalar yap.")),
+                 ("3", _("Temizle"), _("Sağ alttaki 'Temizle'ye bas. Önce ne silineceğini gösteririm, onaylarsan "
+                                  "silerim ve ne kadar yer açtığını gösteririm."))]
         for num, title, text in steps:
             row = ctk.CTkFrame(self.body, fg_color=("gray90", "gray18"), corner_radius=12)
             row.pack(fill="x", pady=6)
@@ -711,10 +738,10 @@ class WelcomeDialog(ctk.CTkToplevel):
             ctk.CTkLabel(col, text=text, anchor="w", justify="left", wraplength=440, text_color=MUTED).pack(fill="x")
 
     def p_safe(self):
-        self._h("Önce güvenlik")
-        for risk, text in ((R.SAFE, "Saf önbellek. Kendiliğinden yeniden oluşur. Sadece bunları önceden seçerim."),
-                           (R.CAUTION, "Silinirse sonraki kullanımda yeniden indirilir. Zaman alabilir."),
-                           (R.RISKY, "İçinde veri olabilir. Asla kendiliğinden seçmem, sen karar verirsin.")):
+        self._h(_("Önce güvenlik"))
+        for risk, text in ((R.SAFE, _("Saf önbellek. Kendiliğinden yeniden oluşur. Sadece bunları önceden seçerim.")),
+                           (R.CAUTION, _("Silinirse sonraki kullanımda yeniden indirilir. Zaman alabilir.")),
+                           (R.RISKY, _("İçinde veri olabilir. Asla kendiliğinden seçmem, sen karar verirsin."))):
             row = ctk.CTkFrame(self.body, fg_color="transparent")
             row.pack(fill="x", pady=4)
             label, color = RISK_STYLE[risk]
@@ -722,25 +749,25 @@ class WelcomeDialog(ctk.CTkToplevel):
                          font=ctk.CTkFont(size=12, weight="bold")).pack(side="left", padx=(0, 12))
             ctk.CTkLabel(row, text=text, anchor="w", justify="left", wraplength=460).pack(side="left", fill="x")
         ctk.CTkLabel(self.body, text="", height=6).pack()
-        for line in ("✔ Sen onaylamadan hiçbir şey silinmez.",
-                     "✔ Kişisel olabilecek her şey (büyük dosyalar, emülatör verileri) Riskli işaretlenir ve asla kendiliğinden seçilmez.",
-                     "✔ Programları dosyalarını silerek değil, kendi kaldırıcılarıyla kaldırırım.",
-                     "✔ Her temizlik kaydedilir. Ayarlar'dan neyin taranacağını seçebilirsin."):
+        for line in (_("✔ Sen onaylamadan hiçbir şey silinmez."),
+                     _("✔ Kişisel olabilecek her şey (büyük dosyalar, emülatör verileri) Riskli işaretlenir ve asla kendiliğinden seçilmez."),
+                     _("✔ Programları dosyalarını silerek değil, kendi kaldırıcılarıyla kaldırırım."),
+                     _("✔ Her temizlik kaydedilir. Ayarlar'dan neyin taranacağını seçebilirsin.")):
             self._p(line, justify="left", anchor="w")
 
     def p_ready(self):
-        self._h("Hazırsın!")
-        self._p("Son iki küçük seçim. İkisini de sonra Ayarlar'dan değiştirebilirsin.", text_color=MUTED)
+        self._h(_("Hazırsın!"))
+        self._p(_("Son iki küçük seçim. İkisini de sonra Ayarlar'dan değiştirebilirsin."), text_color=MUTED)
         box = ctk.CTkFrame(self.body, fg_color=("gray90", "gray18"), corner_radius=12)
         box.pack(fill="x", pady=14)
         if IS_WIN:
-            ctk.CTkCheckBox(box, text="Masaüstüne DevSweep kısayolu ekle", variable=self.shortcut).pack(
+            ctk.CTkCheckBox(box, text=_("Masaüstüne DevSweep kısayolu ekle"), variable=self.shortcut).pack(
                 anchor="w", padx=18, pady=(16, 8))
-        ctk.CTkCheckBox(box, text="Silinenleri Geri Dönüşüm Kutusu'na gönder (daha temkinli, ama yer hemen açılmaz)",
+        ctk.CTkCheckBox(box, text=_("Silinenleri Geri Dönüşüm Kutusu'na gönder (daha temkinli, ama yer hemen açılmaz)"),
                         variable=self.trash).pack(anchor="w", padx=18, pady=(8, 16))
-        self._p("İpucu: En çok yer genelde 'Proje artıkları' ve 'Paket önbellekleri'nde çıkar. "
-                "'30+ gün kullanılmayan' filtresiyle başla.", text_color=MUTED)
-        self._p("Bu rehberi istediğin zaman üstteki '❔ Rehber' butonundan tekrar açabilirsin.", text_color=MUTED)
+        self._p(_("İpucu: En çok yer genelde 'Proje artıkları' ve 'Paket önbellekleri'nde çıkar. "
+                "'30+ gün kullanılmayan' filtresiyle başla."), text_color=MUTED)
+        self._p(_("Bu rehberi istediğin zaman üstteki '❔ Rehber' butonundan tekrar açabilirsin."), text_color=MUTED)
 
     def finish(self):
         s = self.app.settings
@@ -751,11 +778,11 @@ class WelcomeDialog(ctk.CTkToplevel):
             self.app.use_trash.set(s.to_trash)
             if IS_WIN and self.shortcut.get():
                 ok, msg = create_desktop_shortcut()
-                self.app.status.configure(text="✅ Masaüstüne kısayol eklendi." if ok else f"⚠ Kısayol eklenemedi: {msg}")
+                self.app.status.configure(text=_("✅ Masaüstüne kısayol eklendi.") if ok else _("⚠ Kısayol eklenemedi: {msg}").format(msg=msg))
         s.save()
         self.destroy()
         if first and not self.app.busy:
-            self.app.status.configure(text=self.app.status.cget("text") + "  ·  Soldaki kategorilerden başla.")
+            self.app.status.configure(text=self.app.status.cget("text") + _("  ·  Soldaki kategorilerden başla."))
 
 
 class InfoDialog(ctk.CTkToplevel):
@@ -768,7 +795,7 @@ class InfoDialog(ctk.CTkToplevel):
         box.pack(fill="both", expand=True, padx=16, pady=(16, 8))
         box.insert("1.0", text)
         box.configure(state="disabled")
-        ctk.CTkButton(self, text="Tamam", command=self.destroy).pack(pady=(0, 14))
+        ctk.CTkButton(self, text=_("Tamam"), command=self.destroy).pack(pady=(0, 14))
         self.after(50, self.grab_set)
 
 
@@ -781,7 +808,7 @@ class ConfirmTextDialog(ctk.CTkToplevel):
         ctk.CTkLabel(self, text=text, wraplength=470, justify="left").pack(fill="both", expand=True, padx=20, pady=16)
         btns = ctk.CTkFrame(self, fg_color="transparent")
         btns.pack(pady=(0, 16))
-        ctk.CTkButton(btns, text="Vazgeç", fg_color="gray40", hover_color="gray30",
+        ctk.CTkButton(btns, text=_("Vazgeç"), fg_color="gray40", hover_color="gray30",
                       command=self.destroy).pack(side="left", padx=8)
         ctk.CTkButton(btns, text=yes_text, fg_color=RED, hover_color="#b53636",
                       command=lambda: (self.destroy(), on_yes())).pack(side="left", padx=8)
@@ -791,15 +818,15 @@ class ConfirmTextDialog(ctk.CTkToplevel):
 class ConfirmDialog(ctk.CTkToplevel):
     def __init__(self, master: App, items: list[Item], to_trash: bool, on_yes):
         super().__init__(master)
-        self.title("Temizliği onayla")
+        self.title(_("Temizliği onayla"))
         self.geometry("640x520")
         self.transient(master)
         self.on_yes = on_yes
         total = selected_total(master.items)
-        ctk.CTkLabel(self, text=f"{len(items)} öğe · {fmt_size(total)}",
+        ctk.CTkLabel(self, text=_("{n} öğe · {size}").format(n=len(items), size=fmt_size(total)),
                      font=ctk.CTkFont(size=20, weight="bold")).pack(pady=(18, 2))
-        how = ("Geri Dönüşüm Kutusu'na taşınacak (yer, kutuyu boşaltınca açılır)." if to_trash
-               else "Kalıcı olarak silinecek. Geri Dönüşüm Kutusu'na gitmez.")
+        how = (_("Geri Dönüşüm Kutusu'na taşınacak (yer, kutuyu boşaltınca açılır).") if to_trash
+               else _("Kalıcı olarak silinecek. Geri Dönüşüm Kutusu'na gitmez."))
         ctk.CTkLabel(self, text=how, text_color=MUTED).pack()
 
         box = ctk.CTkTextbox(self, wrap="word", font=ctk.CTkFont(size=12))
@@ -807,16 +834,16 @@ class ConfirmDialog(ctk.CTkToplevel):
         lines = []
         risky = [i for i in items if i.risk == R.RISKY]
         if risky:
-            lines.append("⚠ RİSKLİ ÖĞELER SEÇİLİ — içlerinde veri olabilir:")
+            lines.append(_("⚠ RİSKLİ ÖĞELER SEÇİLİ — içlerinde veri olabilir:"))
             lines += [f"   • {i.name} ({fmt_size(i.size)})" for i in risky]
             lines.append("")
         running = running_process_names()
         busy = sorted({i.process_hint for i in items if i.process_hint and any(
             n == i.process_hint.lower() or n.startswith(i.process_hint.lower()) for n in running)})
         if busy:
-            lines.append("⚠ Şu programlar açık görünüyor; kapatırsan daha çok yer açılır: " + ", ".join(busy))
+            lines.append(_("⚠ Şu programlar açık görünüyor; kapatırsan daha çok yer açılır: ") + ", ".join(busy))
             lines.append("")
-        lines.append("Silinecekler:")
+        lines.append(_("Silinecekler:"))
         for i in sorted(items, key=lambda i: -i.size):
             lines.append(f"   • {fmt_size(i.size):>9}  {i.name}  [{RISK_STYLE[i.risk][0]}]")
         box.insert("1.0", "\n".join(lines))
@@ -824,9 +851,9 @@ class ConfirmDialog(ctk.CTkToplevel):
 
         btns = ctk.CTkFrame(self, fg_color="transparent")
         btns.pack(pady=(0, 16))
-        ctk.CTkButton(btns, text="Vazgeç", fg_color="gray40", hover_color="gray30",
+        ctk.CTkButton(btns, text=_("Vazgeç"), fg_color="gray40", hover_color="gray30",
                       command=self.destroy).pack(side="left", padx=8)
-        ctk.CTkButton(btns, text="Evet, temizle", fg_color=RED, hover_color="#b53636",
+        ctk.CTkButton(btns, text=_("Evet, temizle"), fg_color=RED, hover_color="#b53636",
                       command=self._yes).pack(side="left", padx=8)
         self.after(50, self.grab_set)
 
@@ -842,7 +869,7 @@ class CleanResultDialog(ctk.CTkToplevel):
 
     def __init__(self, master, result, before, after):
         super().__init__(master)
-        self.title("Temizlik tamamlandı")
+        self.title(_("Temizlik tamamlandı"))
         self.geometry("600x560")
         self.resizable(False, False)
         self.transient(master)
@@ -856,9 +883,9 @@ class CleanResultDialog(ctk.CTkToplevel):
         self.canvas.pack(fill="x")
         self.counter = self.canvas.create_text(300, 105, text="0 B", fill=self.fg,
                                                font=("Segoe UI", 44, "bold"))
-        where = "Geri Dönüşüm Kutusu'na taşındı" if result.to_trash else "boşaltıldı 🎉"
+        where = _("Geri Dönüşüm Kutusu'na taşındı") if result.to_trash else _("boşaltıldı 🎉")
         self.canvas.create_text(300, 160, text=where, fill=GREEN, font=("Segoe UI", 16, "bold"))
-        self.canvas.create_text(300, 196, text=f"{result.deleted_files:,} dosya silindi".replace(",", "."),
+        self.canvas.create_text(300, 196, text=_("{n} dosya silindi").format(n=f"{result.deleted_files:,}".replace(",", ".")),
                                 fill="#888888", font=("Segoe UI", 11))
 
         disk = ctk.CTkFrame(self, fg_color="transparent")
@@ -872,17 +899,17 @@ class CleanResultDialog(ctk.CTkToplevel):
 
         lines = []
         if result.skipped_files:
-            lines.append(f"• {result.skipped_files} dosya kullanımda olduğu için atlandı "
-                         "(ilgili program açık olabilir).")
+            lines.append(_("• {n} dosya kullanımda olduğu için atlandı "
+                           "(ilgili program açık olabilir).").format(n=result.skipped_files))
         lines += [f"• {e}" for e in result.errors[:5]]
         if result.to_trash:
-            lines.append("• Yer, Geri Dönüşüm Kutusu'nu boşalttığında açılır.")
+            lines.append(_("• Yer, Geri Dönüşüm Kutusu'nu boşalttığında açılır."))
         if result.log_path:
-            lines.append(f"• Kayıt: {result.log_path}")
+            lines.append("• " + _("Kayıt:") + f" {result.log_path}")
         if lines:
             ctk.CTkLabel(self, text="\n".join(lines), justify="left", anchor="w", wraplength=520, text_color=MUTED,
                          font=ctk.CTkFont(size=11)).pack(fill="x", padx=40, pady=(10, 0))
-        ctk.CTkButton(self, text="Harika!", width=140, height=36, command=self.destroy).pack(side="bottom", pady=16)
+        ctk.CTkButton(self, text=_("Harika!"), width=140, height=36, command=self.destroy).pack(side="bottom", pady=16)
 
         self.start = time.time()
         self.confetti = []
@@ -906,8 +933,8 @@ class CleanResultDialog(ctk.CTkToplevel):
             free = b.free + (a.free - b.free) * e
             self.bar.set(used / b.total)
             self.bar.configure(progress_color=RED if free / b.total < 0.1 else GREEN if t >= 1 else ACCENT)
-            self.disk_text.configure(text=f"Disk {disk_root()}  ·  boş alan {fmt_size(free)}")
-            self.free_text.configure(text=f"Önce: {fmt_size(b.free)} boş   →   Şimdi: {fmt_size(a.free)} boş")
+            self.disk_text.configure(text=_("Disk {root}  ·  boş alan {size}").format(root=disk_root(), size=fmt_size(free)))
+            self.free_text.configure(text=_("Önce: {before} boş   →   Şimdi: {after} boş").format(before=fmt_size(b.free), after=fmt_size(a.free)))
         for c in self.confetti:
             item, dx, dy, phase = c
             c[3] += 0.25
@@ -929,58 +956,64 @@ class SettingsDialog(ctk.CTkToplevel):
         super().__init__(master)
         self.app = master
         self.s = master.settings
-        self.title("Ayarlar")
+        self.title(_("Ayarlar"))
         self.geometry("620x680")
         self.transient(master)
         body = ctk.CTkScrollableFrame(self, fg_color="transparent")
         body.pack(fill="both", expand=True, padx=16, pady=(10, 0))
 
-        _section(body, "Görünüm")
-        self.theme = ctk.StringVar(value={v: k for k, v in THEMES.items()}.get(self.s.theme, "Sistem"))
+        _section(body, _("Görünüm"))
+        self.theme = ctk.StringVar(value={v: k for k, v in THEMES.items()}.get(self.s.theme, _("Sistem")))
         ctk.CTkSegmentedButton(body, values=list(THEMES), variable=self.theme).pack(anchor="w")
+        lang_row = ctk.CTkFrame(body, fg_color="transparent")
+        lang_row.pack(anchor="w", pady=(8, 0))
+        ctk.CTkLabel(lang_row, text=_("Dil / Language:")).pack(side="left", padx=(0, 8))
+        self.lang = ctk.StringVar(value=LANGUAGES.get(self.s.lang, LANGUAGES["auto"]))
+        ctk.CTkOptionMenu(lang_row, values=list(LANGUAGES.values()), variable=self.lang,
+                          width=170).pack(side="left")
 
-        _section(body, "Temizlik")
+        _section(body, _("Temizlik"))
         self.to_trash = ctk.BooleanVar(value=self.s.to_trash)
         self.preselect = ctk.BooleanVar(value=self.s.preselect_safe)
-        ctk.CTkSwitch(body, text="Varsayılan olarak Geri Dönüşüm Kutusu'na gönder", variable=self.to_trash).pack(anchor="w", pady=3)
-        ctk.CTkSwitch(body, text="Taramadan sonra 'Güvenli' öğeleri otomatik seç", variable=self.preselect).pack(anchor="w", pady=3)
-        self.temp_age = self._number(body, "Temp klasöründe şu kadar saatten yeni dosyalara dokunma:", self.s.temp_min_age_hours)
+        ctk.CTkSwitch(body, text=_("Varsayılan olarak Geri Dönüşüm Kutusu'na gönder"), variable=self.to_trash).pack(anchor="w", pady=3)
+        ctk.CTkSwitch(body, text=_("Taramadan sonra 'Güvenli' öğeleri otomatik seç"), variable=self.preselect).pack(anchor="w", pady=3)
+        self.temp_age = self._number(body, _("Temp klasöründe şu kadar saatten yeni dosyalara dokunma:"), self.s.temp_min_age_hours)
 
-        _section(body, "Neler taransın?")
+        _section(body, _("Neler taransın?"))
         self.scan_projects = ctk.BooleanVar(value=self.s.scan_projects)
         self.scan_programs = ctk.BooleanVar(value=self.s.scan_programs)
         self.scan_files = ctk.BooleanVar(value=self.s.scan_large_files)
-        ctk.CTkSwitch(body, text="Projelerdeki artıklar (node_modules, build, venv...)", variable=self.scan_projects).pack(anchor="w", pady=3)
-        ctk.CTkSwitch(body, text="Kurulu programlar ve son kullanım tarihleri", variable=self.scan_programs).pack(anchor="w", pady=3)
-        ctk.CTkSwitch(body, text="Büyük dosyalar ve eski kurulum dosyaları", variable=self.scan_files).pack(anchor="w", pady=3)
-        self.large_mb = self._number(body, "Büyük dosya sınırı (MB):", self.s.large_file_mb)
-        self.dl_days = self._number(body, "İndirilenler'deki kurulum dosyaları şu kadar gün eskiyse göster:", self.s.old_download_days)
+        ctk.CTkSwitch(body, text=_("Projelerdeki artıklar (node_modules, build, venv...)"), variable=self.scan_projects).pack(anchor="w", pady=3)
+        ctk.CTkSwitch(body, text=_("Kurulu programlar ve son kullanım tarihleri"), variable=self.scan_programs).pack(anchor="w", pady=3)
+        ctk.CTkSwitch(body, text=_("Büyük dosyalar ve eski kurulum dosyaları"), variable=self.scan_files).pack(anchor="w", pady=3)
+        self.large_mb = self._number(body, _("Büyük dosya sınırı (MB):"), self.s.large_file_mb)
+        self.dl_days = self._number(body, _("İndirilenler'deki kurulum dosyaları şu kadar gün eskiyse göster:"), self.s.old_download_days)
 
-        _section(body, "Ek proje klasörleri")
-        ctk.CTkLabel(body, text="Ana klasör, Masaüstü, Belgeler ve sürücülerin kök klasörleri zaten taranıyor. "
-                                "Projelerin başka bir yerdeyse buradan ekle.", text_color=MUTED,
+        _section(body, _("Ek proje klasörleri"))
+        ctk.CTkLabel(body, text=_("Ana klasör, Masaüstü, Belgeler ve sürücülerin kök klasörleri zaten taranıyor. "
+                                "Projelerin başka bir yerdeyse buradan ekle."), text_color=MUTED,
                      wraplength=540, justify="left", anchor="w").pack(fill="x")
         self.roots = list(self.s.extra_roots)
         self.roots_box = ctk.CTkFrame(body, fg_color="transparent")
         self.roots_box.pack(fill="x")
-        ctk.CTkButton(body, text="+ Klasör ekle", width=120, command=self._add_root).pack(anchor="w", pady=4)
+        ctk.CTkButton(body, text=_("+ Klasör ekle"), width=120, command=self._add_root).pack(anchor="w", pady=4)
 
-        _section(body, "Gizlenenler")
-        ctk.CTkLabel(body, text="'Bunu bir daha gösterme' dediğin öğeler. Kaldırırsan sonraki taramada yeniden görünür.",
+        _section(body, _("Gizlenenler"))
+        ctk.CTkLabel(body, text=_("'Bunu bir daha gösterme' dediğin öğeler. Kaldırırsan sonraki taramada yeniden görünür."),
                      text_color=MUTED, wraplength=540, justify="left", anchor="w").pack(fill="x")
         self.ignored = list(self.s.ignored)
         self.ignored_box = ctk.CTkFrame(body, fg_color="transparent")
         self.ignored_box.pack(fill="x")
 
-        _section(body, "Kayıtlar")
-        ctk.CTkButton(body, text="Kayıt klasörünü aç", width=160,
+        _section(body, _("Kayıtlar"))
+        ctk.CTkButton(body, text=_("Kayıt klasörünü aç"), width=160,
                       command=lambda: open_in_file_manager(os.path.join(app_data_dir(), "logs"))).pack(anchor="w")
 
         self._render_lists()
         btns = ctk.CTkFrame(self, fg_color="transparent")
         btns.pack(pady=12)
-        ctk.CTkButton(btns, text="Vazgeç", fg_color="gray40", hover_color="gray30", command=self.destroy).pack(side="left", padx=8)
-        ctk.CTkButton(btns, text="Kaydet", command=self._save).pack(side="left", padx=8)
+        ctk.CTkButton(btns, text=_("Vazgeç"), fg_color="gray40", hover_color="gray30", command=self.destroy).pack(side="left", padx=8)
+        ctk.CTkButton(btns, text=_("Kaydet"), command=self._save).pack(side="left", padx=8)
         self.after(50, self.grab_set)
 
     def _number(self, parent, text: str, value: int) -> ctk.StringVar:
@@ -995,12 +1028,12 @@ class SettingsDialog(ctk.CTkToplevel):
         for w in box.winfo_children():
             w.destroy()
         if not values:
-            ctk.CTkLabel(box, text="(boş)", text_color=MUTED, anchor="w").pack(fill="x")
+            ctk.CTkLabel(box, text=_("(boş)"), text_color=MUTED, anchor="w").pack(fill="x")
         for v in values:
             row = ctk.CTkFrame(box, fg_color=("gray88", "gray20"), corner_radius=6)
             row.pack(fill="x", pady=2)
             ctk.CTkLabel(row, text=v, anchor="w", font=ctk.CTkFont(size=12)).pack(side="left", padx=8, fill="x", expand=True)
-            ctk.CTkButton(row, text="Kaldır", width=60, height=24, fg_color="transparent", text_color=RED,
+            ctk.CTkButton(row, text=_("Çıkar"), width=60, height=24, fg_color="transparent", text_color=RED,
                           hover_color=("gray80", "gray30"),
                           command=lambda val=v, lst=values: (lst.remove(val), self._render_lists())).pack(side="right", padx=4, pady=2)
 
@@ -1009,7 +1042,7 @@ class SettingsDialog(ctk.CTkToplevel):
         self._list(self.ignored_box, self.ignored)
 
     def _add_root(self):
-        d = filedialog.askdirectory(parent=self, title="Proje klasörü seç")
+        d = filedialog.askdirectory(parent=self, title=_("Proje klasörü seç"))
         if d and os.path.normpath(d) not in self.roots:
             self.roots.append(os.path.normpath(d))
             self._render_lists()
@@ -1022,6 +1055,8 @@ class SettingsDialog(ctk.CTkToplevel):
                 return default
         s = self.s
         s.theme = THEMES[self.theme.get()]
+        old_lang = s.lang
+        s.lang = {v: k for k, v in LANGUAGES.items()}.get(self.lang.get(), "auto")
         s.to_trash = self.to_trash.get()
         s.preselect_safe = self.preselect.get()
         s.temp_min_age_hours = num(self.temp_age, 24)
@@ -1035,8 +1070,13 @@ class SettingsDialog(ctk.CTkToplevel):
         s.save()
         ctk.set_appearance_mode(s.theme)
         self.app.use_trash.set(s.to_trash)
-        self.app.status.configure(text="Ayarlar kaydedildi. Değişikliklerin etkisi için 'Yeniden tara'ya bas.")
+        self.app.status.configure(text=_("Ayarlar kaydedildi. Değişikliklerin etkisi için 'Yeniden tara'ya bas."))
         self.destroy()
+        if s.lang != old_lang:
+            ConfirmTextDialog(self.app, _("Dil değişti / Language changed"),
+                              _("Yeni dil, DevSweep yeniden başlatılınca geçerli olur.\n"
+                                "The new language applies after DevSweep restarts."),
+                              _("Şimdi yeniden başlat / Restart now"), self.app.restart)
 
 
 LICENSE_TEXT = """MIT Lisansı
@@ -1073,7 +1113,7 @@ DEALINGS IN THE SOFTWARE.
 class AboutDialog(ctk.CTkToplevel):
     def __init__(self, master):
         super().__init__(master)
-        self.title("DevSweep hakkında")
+        self.title(_("DevSweep hakkında"))
         self.geometry("560x620")
         self.transient(master)
         png = os.path.join(os.path.dirname(os.path.abspath(__file__)), "icon.png")
@@ -1082,51 +1122,51 @@ class AboutDialog(ctk.CTkToplevel):
             bg = self._apply_appearance_mode(self.cget("fg_color"))
             tk.Label(self, image=self._img, bd=0, bg=bg).pack(pady=(20, 6))
         ctk.CTkLabel(self, text="DevSweep", font=ctk.CTkFont(size=26, weight="bold")).pack()
-        ctk.CTkLabel(self, text=f"Sürüm {__version__}", text_color=MUTED).pack()
-        ctk.CTkLabel(self, text="Yazılımcı bilgisayarları için akıllı disk temizleyici.\n"
-                                "Ücretsiz ve açık kaynak · MIT lisansı", justify="center").pack(pady=8)
+        ctk.CTkLabel(self, text=_("Sürüm {v}").format(v=__version__), text_color=MUTED).pack()
+        ctk.CTkLabel(self, text=_("Yazılımcı bilgisayarları için akıllı disk temizleyici.\n"
+                                "Ücretsiz ve açık kaynak · MIT lisansı"), justify="center").pack(pady=8)
         links = ctk.CTkFrame(self, fg_color="transparent")
         links.pack()
-        ctk.CTkButton(links, text="GitHub sayfası", width=130, command=lambda: webbrowser.open(REPO_URL)).pack(side="left", padx=4)
-        ctk.CTkButton(links, text="Hata bildir / öneri", width=150,
+        ctk.CTkButton(links, text=_("GitHub sayfası"), width=130, command=lambda: webbrowser.open(REPO_URL)).pack(side="left", padx=4)
+        ctk.CTkButton(links, text=_("Hata bildir / öneri"), width=150,
                       command=lambda: webbrowser.open(REPO_URL + "/issues/new")).pack(side="left", padx=4)
-        ctk.CTkButton(links, text="Güncellemeler", width=120,
+        ctk.CTkButton(links, text=_("Güncellemeler"), width=120,
                       command=lambda: webbrowser.open(REPO_URL + "/releases")).pack(side="left", padx=4)
         box = ctk.CTkTextbox(self, wrap="word", font=ctk.CTkFont(size=11))
         box.pack(fill="both", expand=True, padx=20, pady=14)
         box.insert("1.0", LICENSE_TEXT)
         box.configure(state="disabled")
-        ctk.CTkButton(self, text="Kapat", command=self.destroy).pack(pady=(0, 14))
+        ctk.CTkButton(self, text=_("Kapat"), command=self.destroy).pack(pady=(0, 14))
         self.after(50, self.grab_set)
 
 
 class HistoryDialog(ctk.CTkToplevel):
     def __init__(self, master):
         super().__init__(master)
-        self.title("Temizlik geçmişi")
+        self.title(_("Temizlik geçmişi"))
         self.geometry("600x520")
         self.transient(master)
         rows = history()
         total = sum(r["freed"] for r in rows if not r["to_trash"])
         ctk.CTkLabel(self, text=fmt_size(total), font=ctk.CTkFont(size=34, weight="bold"),
                      text_color=GREEN).pack(pady=(22, 0))
-        ctk.CTkLabel(self, text=f"DevSweep ile şimdiye kadar boşaltılan toplam alan · {len(rows)} temizlik",
+        ctk.CTkLabel(self, text=_("DevSweep ile şimdiye kadar boşaltılan toplam alan · {n} temizlik").format(n=len(rows)),
                      text_color=MUTED).pack()
         lst = ctk.CTkScrollableFrame(self)
         lst.pack(fill="both", expand=True, padx=16, pady=14)
         lst.grid_columnconfigure(1, weight=1)
         if not rows:
-            ctk.CTkLabel(lst, text="Henüz temizlik yapılmadı.", text_color=MUTED).grid(row=0, column=0, pady=30)
+            ctk.CTkLabel(lst, text=_("Henüz temizlik yapılmadı."), text_color=MUTED).grid(row=0, column=0, pady=30)
         for n, r in enumerate(rows):
             ctk.CTkLabel(lst, text=r["time"], anchor="w").grid(row=n, column=0, sticky="w", padx=8, pady=4)
-            how = "Geri Dönüşüm Kutusu" if r["to_trash"] else "kalıcı"
-            ctk.CTkLabel(lst, text=f"{r['items']} öğe · {r['files']} dosya · {how}", text_color=MUTED,
+            how = _("Geri Dönüşüm Kutusu") if r["to_trash"] else _("kalıcı")
+            ctk.CTkLabel(lst, text=_("{items} öğe · {files} dosya · {how}").format(items=r['items'], files=r['files'], how=how), text_color=MUTED,
                          anchor="w").grid(row=n, column=1, sticky="w", padx=8)
             ctk.CTkLabel(lst, text=fmt_size(r["freed"]), font=ctk.CTkFont(weight="bold")).grid(row=n, column=2, padx=8)
-            lnk = ctk.CTkLabel(lst, text="kayıt", text_color=ACCENT, cursor="hand2")
+            lnk = ctk.CTkLabel(lst, text=_("kayıt"), text_color=ACCENT, cursor="hand2")
             lnk.grid(row=n, column=3, padx=8)
             lnk.bind("<Button-1>", lambda _e, f=r["file"]: os.startfile(f) if IS_WIN else None)
-        ctk.CTkButton(self, text="Kapat", command=self.destroy).pack(pady=(0, 14))
+        ctk.CTkButton(self, text=_("Kapat"), command=self.destroy).pack(pady=(0, 14))
         self.after(50, self.grab_set)
 
 

@@ -54,8 +54,9 @@ Klasik temizlik programları bunları tanımaz. **DevSweep tanır.** Yazarın bi
 - ✅ **Seçmeli temizlik**: Her öğenin yanında kutucuk var. "Görünenlerin hepsini seç" ile filtrelediğin her şeyi tek seferde seçebilirsin.
 - 🎉 **Animasyonlu sonuç ekranı**: Boşaltılan alan sayaçla artar, konfeti düşer, disk çubuğu "önce → şimdi" diye ilerler.
 - 🕘 **Geçmiş**: Şimdiye kadarki tüm temizlikler ve toplam boşaltılan alan.
-- ⚙ **Ayarlar**: Tema (sistem / koyu / açık), varsayılan silme şekli, neyin taranacağı, büyük dosya sınırı, ek proje klasörleri.
+- ⚙ **Ayarlar**: Dil (Türkçe / English), tema (sistem / koyu / açık), varsayılan silme şekli, neyin taranacağı, büyük dosya sınırı, ek proje klasörleri.
 - 🙈 **Gizleme listesi**: "Bunu bir daha gösterme" dediğin öğeler sonraki taramalarda gizlenir. Ayarlar'dan geri alınabilir.
+- 🌍 **Türkçe ve İngilizce arayüz**: Sistem diline göre kendiliğinden seçilir, Ayarlar'dan değiştirilebilir.
 - 💻 **Komut satırı**: Betiklerde ve zamanlanmış görevlerde kullanmak için `devsweep scan` ve `devsweep clean`.
 
 <div align="center">
@@ -156,7 +157,8 @@ pyinstaller devsweep.spec                # dist/DevSweep.exe
 
 - [ ] Zamanlanmış otomatik tarama ve "diskin %90 doldu" bildirimi
 - [ ] WSL disk imajı (`ext4.vhdx`) küçültme
-- [ ] İngilizce arayüz
+- [x] İngilizce arayüz
+- [ ] Daha fazla dil (çeviriler `devsweep/locale_en.py` örneğiyle eklenebilir)
 - [ ] macOS ve Linux için hazır paketler
 
 ## Lisans
@@ -179,4 +181,4 @@ Logo, Google Gemini ile üretildi.
 
 **Download:** grab `DevSweep.exe` from [Releases](https://github.com/kayaal34/devsweep/releases/latest), or run from source with `pip install -r requirements.txt && python -m devsweep`. A CLI is available too: `python -m devsweep scan`.
 
-The interface is currently in Turkish; an English UI is on the roadmap, and contributions are welcome.
+**Language:** the app speaks English and Turkish. It follows your Windows display language; you can switch it under **⚙ Settings → Language** (or run with `DEVSWEEP_LANG=en`). Translations live in `devsweep/locale_en.py`; new languages are welcome.

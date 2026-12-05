@@ -179,3 +179,30 @@ def test_every_module_compiles():
     import py_compile
     for f in (pathlib.Path(__file__).parent.parent / "devsweep").glob("*.py"):
         py_compile.compile(str(f), doraise=True)
+
+
+def test_english_translations_complete():
+    """Every _() key has an English text with the same {placeholders}."""
+    import ast
+    import pathlib
+    import re
+    from devsweep.locale_en import EN
+    keys = set()
+    for f in (pathlib.Path(__file__).parent.parent / "devsweep").glob("*.py"):
+        for n in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "_" and n.args:
+                assert isinstance(n.args[0], ast.Constant), f"{f.name}:{n.lineno} non-literal _()"
+                keys.add(n.args[0].value)
+    missing = sorted(k for k in keys if k not in EN)
+    assert not missing, missing[:5]
+    ph = re.compile(r"\{\w*\}")
+    for k in keys:
+        assert sorted(ph.findall(k)) == sorted(ph.findall(EN[k])), k
+
+
+def test_language_override(monkeypatch):
+    from devsweep import i18n
+    monkeypatch.setenv("DEVSWEEP_LANG", "en")
+    assert i18n.detect() == "en"
+    monkeypatch.setenv("DEVSWEEP_LANG", "tr")
+    assert i18n.detect() == "tr"
